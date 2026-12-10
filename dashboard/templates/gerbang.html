@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1><span class="pill">{{ g.gate }}</span> {{ GERBANG[g.gate][0] }} · {{ g.judul }}</h1>
+<p><a href="/episode/{{ g.episode_id }}">Buka detail episode →</a></p>
+<section class="kartu">
+  <h2>Ringkasan dari agen</h2>
+  <p>{{ g.ringkasan or '-' }}</p>
+  {% if g.gate == 'G1' %}
+    <p class="besar">{{ g.logline or '' }}</p>
+    {% set bs = g.beat_sheet|js([]) %}
+    {% if bs %}<ol class="beat">{% for b in bs %}<li><b>{{ b.babak }}</b> <small>{{ b.mulai }}–{{ b.selesai }} dtk</small><br>{{ b.isi }}</li>{% endfor %}</ol>{% endif %}
+  {% elif g.gate == 'G2' %}
+    {% if g.animatic_path or g.file_preview %}<video controls src="{{ g.file_preview or g.animatic_path }}"></video>{% else %}<div class="video kosong">Animatic belum ada (data contoh)</div>{% endif %}
+  {% elif g.gate == 'G5' %}
+    {% if g.final_path or g.file_preview %}<video controls src="{{ g.file_preview or g.final_path }}"></video>{% else %}<div class="video kosong">Video final belum ada (data contoh)</div>{% endif %}
+    <h3>Checklist akhir</h3>
+    <ul class="cek">
+      {% for c in ['Cerita paham tanpa suara', 'Wajah & baju karakter konsisten', 'Tidak ada jari/tubuh aneh', 'Potongan pas di ketukan', 'Loop mulus ke awal', 'Suara -14 LUFS, tidak pecah', 'Lisensi lagu tercatat'] %}
+      <li><label><input type="checkbox" class="cek-g5"> {{ c }}</label></li>{% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+{% if g.status == 'menunggu' %}
+<section class="kartu" id="keputusan">
+  <form>
+    <label>Catatan untuk agen (wajib kalau menolak)<textarea name="catatan" rows="3" placeholder="mis. Puncak kurang kuat, ganti aksi kucing"></textarea></label>
+    <div class="baris">
+      <button class="btn utama" hx-post="/persetujuan/{{ g.id }}/setujui" hx-target="#keputusan" {% if g.gate == 'G5' %}data-butuh-cek="1"{% endif %}>✔ Approve</button>
+      <button class="btn bahaya" hx-post="/persetujuan/{{ g.id }}/tolak" hx-target="#hasil-tolak">✖ Tolak</button>
+    </div>
+    <div id="hasil-tolak"></div>
+  </form>
+</section>
+{% else %}
+<section class="kartu"><p>Sudah diputuskan: <b class="status-{{ g.status }}">{{ g.status }}</b> {{ g.decided_at|waktu }}{% if g.catatan %} · “{{ g.catatan }}”{% endif %}</p></section>
+{% endif %}
+{% endblock %}

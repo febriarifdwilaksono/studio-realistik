@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block judul %}Studio Animasi AI{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">🎬 Studio Animasi</a>
+  {% if mock %}<span class="pill warn" title="Semua integrasi palsu, tanpa biaya">MOCK</span>{% endif %}
+</header>
+<nav class="nav">
+  {% set p = request.url.path %}
+  <a href="/" class="{{ 'on' if p == '/' }}">Beranda</a>
+  <a href="/persetujuan" class="{{ 'on' if p.startswith('/persetujuan') }}">Persetujuan{% if menunggu_n %} <b class="badge">{{ menunggu_n }}</b>{% endif %}</a>
+  <a href="/pustaka" class="{{ 'on' if p.startswith('/pustaka') }}">Pustaka</a>
+  <a href="/cacat" class="{{ 'on' if p.startswith('/cacat') }}">Log Cacat</a>
+  <a href="/gpu" class="{{ 'on' if p.startswith('/gpu') }}">GPU &amp; Biaya</a>
+  <a href="/agen" class="{{ 'on' if p.startswith('/agen') }}">Agen</a>
+  <a href="/pengaturan" class="{{ 'on' if p.startswith('/pengaturan') }}">Pengaturan</a>
+  <a href="/panduan" class="{{ 'on' if p.startswith('/panduan') }}">Panduan</a>
+</nav>
+<main>
+{% block isi %}{% endblock %}
+</main>
+</body>
+</html>

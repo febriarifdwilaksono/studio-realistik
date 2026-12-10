@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Agen</h1>
+<p class="mute">File agen (<code>.claude/agents/*.md</code>) dan skill dibuat di M3. Statistik dihitung dari log aktivitas.</p>
+{% for dep in departemen %}
+<section class="kartu"><h2>{{ dep }}</h2>
+  <div class="gulir"><table><thead><tr><th>Agen</th><th>Tugas</th><th>Skill</th><th>Jalan</th></tr></thead><tbody>
+  {% for d, nama, tugas, skill in agen if d == dep %}
+  <tr><td><code>{{ nama }}</code></td><td>{{ tugas }}</td><td>{% for s in skill %}<span class="pill">{{ s }}</span> {% endfor %}</td><td>{{ stat.get(nama, 0) }}×</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
+{% endfor %}
+{% endblock %}

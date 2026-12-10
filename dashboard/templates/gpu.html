@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>GPU &amp; Biaya</h1>
+<section class="kpi">
+  <div class="kartu"><small>Status pod</small><b class="{{ 'ok' if pod.status == 'nyala' else 'mute' }}">{{ pod.status|capitalize }}</b><small>{% if pod.status == 'nyala' %}idle {{ pod.idle }} mnt · mati sendiri setelah {{ pod.auto_stop }} mnt{% endif %}</small></div>
+  <div class="kartu"><small>GPU default</small><b>{{ pod.gpu }}</b><small>${{ pod.harga }}/jam (dari Pengaturan)</small></div>
+  <div class="kartu"><small>Hari ini</small><b>${{ '%.2f'|format(biaya.hari) }}</b><small>batas ${{ '%.2f'|format(biaya.batas_hari) }}</small></div>
+  <div class="kartu"><small>Bulan ini</small><b>${{ '%.2f'|format(biaya.bulan) }}</b><small>batas ${{ '%.2f'|format(biaya.batas_bulan) }}</small></div>
+</section>
+<section class="kartu" id="kendali-pod">
+  {% if pod.status == 'nyala' %}
+    <button class="btn bahaya" hx-post="/gpu/matikan" hx-target="#kendali-pod">⏻ Matikan pod</button>
+  {% else %}
+    <form hx-post="/gpu/nyalakan" hx-target="#kendali-pod">
+      <label class="cek"><input type="checkbox" name="konfirmasi" value="ya"> Aku paham pod mulai menagih ${{ pod.harga }}/jam sampai dimatikan.</label>
+      <button class="btn utama">⏻ Nyalakan pod</button>
+    </form>
+  {% endif %}
+  {% if mock %}<p class="mute">Mode mock: tombol ini tidak menyewa GPU sungguhan. Integrasi asli di M5.</p>{% endif %}
+</section>
+<section class="kartu"><h2>Riwayat sesi</h2>
+  <div class="gulir"><table><thead><tr><th>Mulai</th><th>Selesai</th><th>GPU</th><th>Harga/jam</th><th>Biaya</th><th>Catatan</th></tr></thead><tbody>
+  {% for s in sesi %}<tr><td>{{ s.mulai|waktu }}</td><td>{{ s.selesai|waktu }}</td><td>{{ s.gpu }}</td><td>${{ s.harga_per_jam }}</td><td>${{ '%.2f'|format(s.biaya) }}</td><td>{{ s.catatan or '' }}</td></tr>{% else %}<tr><td colspan="6" class="mute">Belum ada sesi.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<p><a href="/pengaturan">Atur auto-stop &amp; batas biaya →</a></p>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Pengaturan</h1>
+{% if tersimpan %}<div class="flash ok">Tersimpan.</div>{% endif %}
+<form method="post" action="/pengaturan" class="form">
+<section class="kartu"><h2>RunPod</h2>
+  <label>API key {% if api_key %}<small>tersimpan: <code>{{ api_key }}</code></small>{% else %}<small class="warn">belum diisi</small>{% endif %}
+    <input type="password" name="runpod_api_key" autocomplete="off" placeholder="Kosongkan kalau tidak diganti"></label>
+  <p class="mute">Disimpan di file <code>.env</code> di PC, tidak pernah di-commit atau ditampilkan utuh.</p>
+  <label>GPU default<input name="gpu_default" value="{{ s.gpu_default }}"></label>
+  <label>Harga per jam (USD)<input name="harga_per_jam" value="{{ s.harga_per_jam }}" inputmode="decimal"></label>
+  <label>Kurs USD → Rupiah<input name="kurs_usd" value="{{ s.kurs_usd }}" inputmode="numeric"></label>
+</section>
+<section class="kartu"><h2>Pengaman biaya</h2>
+  <label>Batas harian (USD)<input name="batas_harian_usd" value="{{ s.batas_harian_usd }}" inputmode="decimal"></label>
+  <label>Batas bulanan (USD)<input name="batas_bulanan_usd" value="{{ s.batas_bulanan_usd }}" inputmode="decimal"></label>
+  <label>Matikan pod kalau idle (menit)<input name="auto_stop_menit" value="{{ s.auto_stop_menit }}" inputmode="numeric"></label>
+</section>
+<section class="kartu"><h2>Kerja</h2>
+  <label>Folder episode<input name="folder_episode" value="{{ s.folder_episode }}" placeholder="{{ data_dir }}"></label>
+  <label class="cek"><input type="checkbox" name="mock" value="1" {{ 'checked' if mock }}> Mode mock (tanpa GPU, tanpa biaya)</label>
+  <label>Tombol "Jalankan"
+    <select name="mode_jalankan">
+      <option value="salin" {{ 'selected' if s.mode_jalankan == 'salin' }}>Salin perintah untuk ditempel di Claude Code</option>
+      <option value="claude-p" {{ 'selected' if s.mode_jalankan == 'claude-p' }}>Jalankan claude -p di latar (memakai kuota langganan)</option>
+    </select></label>
+  <p class="mute">PIN akses dari HP: {{ 'sudah diatur' if pin_ada else 'belum diatur' }} (isi <code>DASHBOARD_PIN</code> di <code>.env</code>).</p>
+</section>
+<button class="btn utama besar">Simpan</button>
+</form>
+{% endblock %}

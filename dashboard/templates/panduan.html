@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Panduan harian</h1>
+<section class="kartu prosa">
+<h2>1. Nyalakan</h2>
+<p>Klik dua kali <code>start.bat</code> di folder project. Dashboard terbuka di <code>http://localhost:8800</code>. Dari HP (Wi-Fi yang sama) buka <code>http://&lt;IP-PC&gt;:8800</code> dan masukkan PIN.</p>
+<h2>2. Mulai episode</h2>
+<p>Di Beranda, isi tema (boleh kosong) lalu klik <b>Mulai Episode Baru</b>. Salin perintah yang muncul, tempel di Claude Code yang dibuka di folder project. Agen bekerja sendiri sampai butuh keputusanmu.</p>
+<h2>3. Tiga titik keputusan</h2>
+<ul>
+<li><b>G1 Kunci cerita</b>: baca logline dan beat sheet. Approve atau tolak dengan catatan.</li>
+<li><b>G2 Kunci animatic</b>: tonton gambar kasar + lagu. Ini titik terakhir sebelum GPU dipakai banyak.</li>
+<li><b>G5 QC akhir</b>: tonton video final, centang checklist, approve.</li>
+</ul>
+<p>Setelah memutuskan, jalankan <code>/lanjutkan &lt;nomor&gt;</code> di Claude Code (tombolnya ada di halaman).</p>
+<h2>4. Uang GPU</h2>
+<p>Pod tidak pernah menyala tanpa izinmu, mati sendiri saat idle, dan ditolak kalau batas biaya terlewati. Atur di Pengaturan.</p>
+<h2>5. Kalau ada yang aneh</h2>
+<p>Lihat Log Cacat dan Aktivitas di Beranda. Mode mock (Pengaturan) membuat semuanya bisa dicoba tanpa biaya.</p>
+</section>
+{% endblock %}

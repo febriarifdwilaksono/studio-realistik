@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Pustaka</h1>
+<nav class="tab">{% for k in kategori_list %}<a href="/pustaka?kategori={{ k }}" class="{{ 'on' if k == kategori }}">{{ k|capitalize }}</a>{% endfor %}</nav>
+<section class="grid">
+  {% for it in items %}{% set d = it.data|js({}) %}
+  <div class="kartu">
+    <h3>{{ it.nama }}</h3>
+    {% if kategori == 'karakter' %}
+      <div class="thumb besar kosong">sheet</div>
+      <p>Kata pemicu: <code>{{ d.kata_pemicu or '-' }}</code></p>
+      <p>LoRA: <span class="pill {{ 'ok' if d.status_lora == 'terlatih' else 'warn' }}">{{ d.status_lora or 'belum' }}</span> <small>{{ d.lora }}</small></p>
+    {% elif kategori == 'musik' %}
+      <p>{{ d.bpm or '?' }} BPM · {{ d.suasana or '-' }} · {{ d.durasi or '?' }} dtk</p>
+    {% elif kategori == 'gerakan' %}
+      <p><code>{{ d.prompt }}</code></p><p>seed {{ d.seed }} · {{ d.frame }} frame</p>
+    {% else %}
+      <p>{{ d.deskripsi }}</p>
+    {% endif %}
+    <small class="mute">Lisensi: {{ it.lisensi or 'belum dicatat' }}</small>
+  </div>
+  {% else %}<p class="mute">Belum ada isi.</p>{% endfor %}
+</section>
+<section class="kartu">
+  <h2>Tambah {{ kategori }}</h2>
+  <form method="post" action="/pustaka" class="form">
+    <input type="hidden" name="kategori" value="{{ kategori }}">
+    <label>Nama<input name="nama" required></label>
+    <label>Deskripsi<input name="catatan"></label>
+    <label>Lisensi<input name="lisensi" placeholder="{{ 'mis. CC BY 4.0 – Kevin MacLeod' if kategori == 'musik' else 'mis. buatan sendiri' }}"></label>
+    {% if kategori in ['musik', 'karakter'] %}<p class="mute">Upload file {{ 'lagu + analisis BPM otomatis' if kategori == 'musik' else 'sheet & dataset LoRA' }} aktif di M4/M5.</p>{% endif %}
+    <button class="btn utama">Tambah</button>
+  </form>
+</section>
+{% endblock %}
