@@ -18,3 +18,8 @@ Prompt negatif tetap:
 - Draf: model distill 4 langkah (LightX2V) dengan template `wan22_flf2v_draft`, 2-3 seed.
 - Render ulang langkah penuh (`wan22_flf2v_full`) hanya untuk shot yang cacat halus.
 - Catat seed yang dipakai di `shot_upsert`.
+
+## Memanggil template
+`comfy_upload_image` untuk keyframe awal & akhir, lalu
+`comfy_run("wan22_flf2v_draft", {start_image, end_image, prompt, negative, seed, frames, width: 480, height: 832})`.
+Resolusi draf 480x832 (cepat); finishing yang menaikkan ke 1080x1920.

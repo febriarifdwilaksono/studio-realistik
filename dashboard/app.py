@@ -1,5 +1,8 @@
 """Dashboard lokal Studio Animasi AI. Tidak memanggil LLM: hanya baca/tulis database & file."""
+import asyncio
 import hmac
+import os
+import re
 from contextlib import asynccontextmanager
 import json
 from datetime import datetime, timezone
@@ -25,7 +28,22 @@ async def lifespan(_app):
     db.init(c)
     seed.isi(c)
     c.close()
+    tugas = asyncio.create_task(_penjaga()) if os.environ.get("STUDIO_PENJAGA", "1") == "1" else None
     yield
+    if tugas:
+        tugas.cancel()
+
+
+async def _penjaga():
+    """Lapis kedua auto-stop: tiap menit cek idle, batas biaya, batas jam sesi."""
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(alat.penjaga_tick)
+        except Exception as e:  # jangan sampai dashboard mati karena penjaga
+            c = db.connect()
+            db.aktivitas(c, f"Penjaga GPU error: {e}", "penjaga")
+            c.close()
 
 
 app = FastAPI(title="Studio Animasi AI", lifespan=lifespan)
@@ -307,7 +325,7 @@ def cacat(request: Request):
 @app.get("/gpu", response_class=HTMLResponse)
 def gpu(request: Request):
     c = con()
-    data = ctx(c, pod=pod(c), biaya=biaya(c), sesi=c.execute("SELECT * FROM pod_sessions ORDER BY mulai DESC LIMIT 30").fetchall())
+    data = ctx(c, pod=pod(c), biaya=biaya(c), status=alat.pod_status(), sesi=c.execute("SELECT * FROM pod_sessions ORDER BY mulai DESC LIMIT 30").fetchall())
     c.close()
     return tpl.TemplateResponse(request, "gpu.html", data)
 
@@ -340,6 +358,40 @@ def gpu_aksi(request: Request, aksi: str, konfirmasi: str = Form("")):
     return HTMLResponse(f'<div class="flash ok">{pesan} Muat ulang halaman untuk melihat status.</div>')
 
 
+LORA_DIR = config.DATA_DIR / "lora_dataset"
+
+
+@app.get("/lora", response_class=HTMLResponse)
+def lora(request: Request):
+    c = con()
+    LORA_DIR.mkdir(parents=True, exist_ok=True)
+    data_set = [{"nama": d.name, "n": len([f for f in d.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")])}
+                for d in sorted(LORA_DIR.iterdir()) if d.is_dir()]
+    data = ctx(c, data_set=data_set, karakter=c.execute("SELECT * FROM library WHERE kategori='karakter' ORDER BY nama").fetchall(),
+               folder=str(LORA_DIR))
+    c.close()
+    return tpl.TemplateResponse(request, "lora.html", data)
+
+
+@app.post("/lora")
+async def lora_unggah(request: Request):
+    form = await request.form()
+    nama = re.sub(r"[^a-z0-9_]", "", str(form.get("nama", "")).lower())
+    if not nama:
+        return RedirectResponse("/lora", status_code=303)
+    folder = LORA_DIR / nama
+    folder.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for f in form.getlist("gambar"):
+        if hasattr(f, "filename") and Path(f.filename).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+            (folder / Path(f.filename).name).write_bytes(await f.read())
+            n += 1
+    c = con()
+    db.aktivitas(c, f"Dataset LoRA '{nama}': +{n} gambar", "Bi")
+    c.close()
+    return RedirectResponse("/lora", status_code=303)
+
+
 @app.get("/agen", response_class=HTMLResponse)
 def agen(request: Request):
     c = con()
@@ -368,7 +420,9 @@ async def pengaturan_simpan(request: Request):
     form = await request.form()
     c = con()
     angka = {"harga_per_jam", "kurs_usd", "batas_harian_usd", "batas_bulanan_usd", "auto_stop_menit"}
-    for k in ("gpu_default", "harga_per_jam", "kurs_usd", "batas_harian_usd", "batas_bulanan_usd", "auto_stop_menit", "mode_jalankan", "folder_episode"):
+    angka |= {"maks_jam_sesi"}
+    for k in ("gpu_default", "harga_per_jam", "kurs_usd", "batas_harian_usd", "batas_bulanan_usd", "auto_stop_menit",
+              "mode_jalankan", "folder_episode", "runpod_cloud", "runpod_volume_id", "runpod_data_center", "maks_jam_sesi"):
         if k in form:
             v = str(form[k]).strip()
             if k in angka:
@@ -377,6 +431,8 @@ async def pengaturan_simpan(request: Request):
                 except ValueError:
                     continue
             if k == "mode_jalankan" and v not in ("salin", "claude-p"):
+                continue
+            if k == "runpod_cloud" and v not in ("SECURE", "COMMUNITY"):
                 continue
             db.set_setting(c, k, v)
     kunci = str(form.get("runpod_api_key", "")).strip()

@@ -44,6 +44,12 @@ PENGATURAN_BAWAAN = {
     "folder_episode": "",
     "pod_status": "mati",       # mati | nyala
     "pod_idle_menit": "0",
+    "runpod_cloud": "SECURE",        # network volume hanya ada di Secure Cloud
+    "runpod_volume_id": "",
+    "runpod_data_center": "",
+    "pod_id": "",
+    "maks_jam_sesi": "4",
+    "izin_pod_sampai": "",
 }
 
 SKEMA = """

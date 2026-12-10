@@ -347,10 +347,24 @@ def loop_check(video: str) -> dict:
 
 # ---------------- GPU (pengaman uang) ----------------
 def _biaya(c):
+    """Biaya hari ini & bulan ini, termasuk sesi yang masih berjalan (diperkirakan dari durasi x harga)."""
     n = datetime.now(timezone.utc)
-    q = "SELECT COALESCE(SUM(biaya),0) FROM pod_sessions WHERE substr(mulai,1,{n})=?"
-    return (c.execute(q.format(n=10), (n.strftime("%Y-%m-%d"),)).fetchone()[0],
-            c.execute(q.format(n=7), (n.strftime("%Y-%m"),)).fetchone()[0])
+    hari, bulan = n.strftime("%Y-%m-%d"), n.strftime("%Y-%m")
+    th = tb = 0.0
+    for s in c.execute("SELECT * FROM pod_sessions WHERE substr(mulai,1,7)=?", (bulan,)):
+        b = s["biaya"] or 0.0
+        if s["selesai"] is None and s["catatan"] != "mock":
+            b = _biaya_sesi(s)
+        tb += b
+        if s["mulai"][:10] == hari:
+            th += b
+    return th, tb
+
+
+def _biaya_sesi(s) -> float:
+    mulai = datetime.fromisoformat(s["mulai"])
+    akhir = datetime.fromisoformat(s["selesai"]) if s["selesai"] else datetime.now(timezone.utc)
+    return round((akhir - mulai).total_seconds() / 3600 * (s["harga_per_jam"] or 0), 4)
 
 
 def cost_summary() -> dict:
@@ -363,12 +377,32 @@ def cost_summary() -> dict:
     return r
 
 
+def _sesi_aktif(c):
+    return c.execute("SELECT * FROM pod_sessions WHERE selesai IS NULL ORDER BY id DESC LIMIT 1").fetchone()
+
+
 def pod_status() -> dict:
     c = _con()
-    sesi = c.execute("SELECT * FROM pod_sessions WHERE selesai IS NULL ORDER BY id DESC LIMIT 1").fetchone()
-    r = {"status": db.setting(c, "pod_status"), "idle_menit": int(float(db.setting(c, "pod_idle_menit") or 0)),
+    status = db.setting(c, "pod_status")
+    pod_id = db.setting(c, "pod_id")
+    info = {}
+    if not mock() and pod_id:
+        from . import runpod
+        try:
+            p = runpod.lihat_pod(pod_id)
+            info = {"runpod_status": p.get("status"), "harga_runpod": p.get("cost")}
+            if p.get("status") != "RUNNING" and status == "nyala":
+                _tutup_sesi(c, "mati di RunPod (penjaga di pod atau manual)")
+                status = "mati"
+        except Exception as e:
+            info = {"runpod_error": str(e)[:200]}
+    sesi = _sesi_aktif(c)
+    r = {"status": status, "pod_id": pod_id or None, "idle_menit": int(float(db.setting(c, "pod_idle_menit") or 0)),
          "auto_stop_menit": int(float(db.setting(c, "auto_stop_menit"))), "mock": mock(),
-         "izin_aktif": _izin_aktif(c), "sesi": _row(sesi)}
+         "izin_aktif": _izin_aktif(c), "sesi": _row(sesi), **info}
+    if not mock() and pod_id and status == "nyala":
+        from . import runpod
+        r["comfy_url"] = runpod.url_comfy(pod_id)
     c.close()
     return r
 
@@ -381,7 +415,7 @@ def _izin_aktif(c) -> bool:
 
 
 def izinkan_pod(menit: int = 30) -> None:
-    """Dipanggil HANYA dari dashboard (tombol Bi). Agen tidak punya akses ke fungsi ini lewat MCP."""
+    """Dipanggil HANYA dari dashboard (tombol Bi). Tidak didaftarkan sebagai tool MCP."""
     c = _con()
     db.set_setting(c, "izin_pod_sampai", (datetime.now(timezone.utc) + timedelta(minutes=menit)).isoformat(timespec="seconds"))
     db.aktivitas(c, f"Bi mengizinkan pod dinyalakan ({menit} menit)", "Bi")
@@ -390,56 +424,91 @@ def izinkan_pod(menit: int = 30) -> None:
 
 def _cek_boleh_nyala(c):
     if not _izin_aktif(c):
-        raise Tolak("Belum ada izin. Minta Bi klik 'Izinkan & nyalakan pod' di dashboard (GPU & Biaya). Berhenti dulu.")
+        raise Tolak("Belum ada izin. Minta Bi klik 'Izinkan' di dashboard (GPU & Biaya). Berhenti dulu.")
     hari, bulan = _biaya(c)
     if hari >= float(db.setting(c, "batas_harian_usd")) or bulan >= float(db.setting(c, "batas_bulanan_usd")):
         raise Tolak("Batas biaya harian atau bulanan sudah terlewati. Pod tidak boleh dinyalakan.")
 
 
 def pod_start(episode_id: int | None = None) -> dict:
+    """Nyalakan pod GPU (mulai biaya). Hanya berhasil kalau Bi sudah memberi izin di dashboard."""
     c = _con()
     try:
-        _cek_boleh_nyala(c)
         if db.setting(c, "pod_status") == "nyala":
             return {"status": "nyala", "pesan": "Pod sudah menyala."}
-        if not mock():
-            raise Tolak("Integrasi GPU asli dibangun di M5. Nyalakan mode mock.")
+        _cek_boleh_nyala(c)
+        harga = float(db.setting(c, "harga_per_jam"))
+        if mock():
+            pod_id, catatan = f"mock-{uuid.uuid4().hex[:6]}", "mock"
+        else:
+            from . import runpod
+            pod_id = db.setting(c, "pod_id")
+            try:
+                if pod_id:
+                    p = runpod.aksi_pod(pod_id, "start")
+                else:
+                    p = runpod.buat_pod("studio-animasi", db.setting(c, "gpu_default"), db.setting(c, "runpod_cloud"),
+                                        db.setting(c, "runpod_volume_id"), data_center=db.setting(c, "runpod_data_center"))
+                    pod_id = p["id"]
+                    db.set_setting(c, "pod_id", pod_id)
+            except runpod.GagalRunPod as e:
+                raise Tolak(str(e))
+            harga = float(p.get("cost") or harga)
+            catatan = "runpod"
         c.execute("INSERT INTO pod_sessions(pod_id,gpu,harga_per_jam,mulai,episode_id,catatan) VALUES (?,?,?,?,?,?)",
-                  (f"mock-{uuid.uuid4().hex[:6]}", db.setting(c, "gpu_default"), float(db.setting(c, "harga_per_jam")),
-                   db.sekarang(), episode_id, "mock"))
+                  (pod_id, db.setting(c, "gpu_default"), harga, db.sekarang(), episode_id, catatan))
         c.commit()
         db.set_setting(c, "pod_status", "nyala")
         db.set_setting(c, "pod_idle_menit", "0")
         db.set_setting(c, "izin_pod_sampai", "")  # izin sekali pakai
-        db.aktivitas(c, "Pod dinyalakan (mock)", "produser", episode_id)
-        return {"status": "nyala", "mock": True}
+        db.aktivitas(c, f"Pod dinyalakan ({catatan}, ${harga}/jam)", "produser", episode_id)
+        hasil = {"status": "nyala", "pod_id": pod_id, "mock": mock(), "harga_per_jam": harga}
+        if not mock():
+            from . import runpod
+            hasil["comfy_url"] = runpod.url_comfy(pod_id)
+            hasil["pesan"] = "Tunggu ComfyUI siap (404 -> 502 -> 200), bisa beberapa menit di network volume."
+        return hasil
     finally:
         c.close()
 
 
 def pod_create(episode_id: int | None = None) -> dict:
-    """Membuat pod baru = mulai biaya. Aturannya sama dengan pod_start."""
+    """Buat pod baru (mulai biaya). Aturan sama dengan pod_start: butuh izin Bi + batas biaya."""
+    c = _con()
+    db.set_setting(c, "pod_id", "")
+    c.close()
     return pod_start(episode_id)
 
 
-def pod_stop(alasan: str = "selesai") -> dict:
-    c = _con()
-    sesi = c.execute("SELECT * FROM pod_sessions WHERE selesai IS NULL ORDER BY id DESC LIMIT 1").fetchone()
+def _tutup_sesi(c, alasan: str):
+    sesi = _sesi_aktif(c)
     if sesi:
-        mulai = datetime.fromisoformat(sesi["mulai"])
-        jam = (datetime.now(timezone.utc) - mulai).total_seconds() / 3600
-        biaya = 0.0 if (sesi["catatan"] == "mock") else round(jam * (sesi["harga_per_jam"] or 0), 4)
+        biaya = 0.0 if sesi["catatan"] == "mock" else _biaya_sesi(sesi)
         c.execute("UPDATE pod_sessions SET selesai=?, biaya=? WHERE id=?", (db.sekarang(), biaya, sesi["id"]))
         c.commit()
     db.set_setting(c, "pod_status", "mati")
     db.set_setting(c, "pod_idle_menit", "0")
     db.aktivitas(c, f"Pod dimatikan ({alasan})", "produser")
+
+
+def pod_stop(alasan: str = "selesai") -> dict:
+    """Matikan pod. Selalu boleh, tanpa izin."""
+    c = _con()
+    pesan = ""
+    if not mock() and db.setting(c, "pod_id"):
+        from . import runpod
+        try:
+            runpod.aksi_pod(db.setting(c, "pod_id"), "stop")
+        except Exception as e:
+            pesan = f"Gagal memanggil RunPod ({e}); cek console RunPod!"
+            db.aktivitas(c, pesan, "penjaga")
+    _tutup_sesi(c, alasan)
     c.close()
-    return {"status": "mati"}
+    return {"status": "mati", "pesan": pesan}
 
 
 def pod_idle_tick(menit_idle: int) -> dict:
-    """Penjaga lapis kedua: catat idle dan matikan pod kalau melewati batas."""
+    """Catat idle dan matikan pod kalau melewati batas."""
     c = _con()
     db.set_setting(c, "pod_idle_menit", str(menit_idle))
     batas = int(float(db.setting(c, "auto_stop_menit")))
@@ -451,6 +520,36 @@ def pod_idle_tick(menit_idle: int) -> dict:
     return {"dimatikan": False}
 
 
+def penjaga_tick() -> dict:
+    """Penjaga lapis kedua (dashboard, tiap 1 menit): idle, batas biaya, batas jam per sesi."""
+    c = _con()
+    if db.setting(c, "pod_status") != "nyala":
+        c.close()
+        return {"aksi": "tidak ada"}
+    sesi = _sesi_aktif(c)
+    hari, bulan = _biaya(c)
+    batas_h, batas_b = float(db.setting(c, "batas_harian_usd")), float(db.setting(c, "batas_bulanan_usd"))
+    maks_jam = float(db.setting(c, "maks_jam_sesi") or 4)
+    idle = int(float(db.setting(c, "pod_idle_menit") or 0))
+    pod_id = db.setting(c, "pod_id")
+    c.close()
+    if hari >= batas_h or bulan >= batas_b:
+        pod_stop("batas biaya tercapai")
+        return {"aksi": "mati", "alasan": "biaya"}
+    if sesi and (datetime.now(timezone.utc) - datetime.fromisoformat(sesi["mulai"])).total_seconds() / 3600 >= maks_jam:
+        pod_stop(f"sesi melewati {maks_jam} jam")
+        return {"aksi": "mati", "alasan": "jam"}
+    sibuk = False
+    if not mock() and pod_id:
+        from . import comfy, runpod
+        try:
+            sibuk = not comfy.Comfy(runpod.url_comfy(pod_id)).antrean_kosong()
+        except Exception:
+            sibuk = False
+    hasil = pod_idle_tick(0 if sibuk else idle + 1)
+    return {"aksi": "mati" if hasil["dimatikan"] else "jaga", "idle_menit": 0 if sibuk else idle + 1}
+
+
 # ---------------- ComfyUI ----------------
 def _job_dir() -> Path:
     p = config.DATA_DIR / "comfy_jobs"
@@ -458,54 +557,91 @@ def _job_dir() -> Path:
     return p
 
 
-def _wajib_nyala():
+def _comfy():
     c = _con()
-    s = db.setting(c, "pod_status")
+    s, pod_id = db.setting(c, "pod_status"), db.setting(c, "pod_id")
+    db.set_setting(c, "pod_idle_menit", "0")  # ada kerja = tidak idle
     c.close()
     if s != "nyala":
         raise Tolak("Pod mati. Nyalakan dulu (butuh izin Bi).")
+    if mock():
+        return None
+    from . import comfy, runpod
+    return comfy.Comfy(runpod.url_comfy(pod_id))
 
 
 def comfy_upload_image(path: str) -> dict:
-    _wajib_nyala()
+    """Unggah gambar/video ke folder input ComfyUI. Kembalikan nama untuk parameter template."""
+    cf = _comfy()
     if not Path(path).exists():
         raise Tolak(f"File tidak ada: {path}")
-    return {"nama": Path(path).name, "mock": mock()}
+    if cf is None:
+        return {"nama": Path(path).name, "mock": True}
+    return {"nama": cf.unggah(path), "mock": False}
 
 
 def comfy_run(template: str, params: dict) -> dict:
-    _wajib_nyala()
+    """Jalankan workflow dari comfy_workflows/<template>.json dengan placeholder diisi params."""
+    from . import comfy
     if template not in TEMPLATE_COMFY:
         raise Tolak(f"Template: {', '.join(sorted(TEMPLATE_COMFY))}")
     if template.startswith("wan22") and "frames" in params:
         f = int(params["frames"])
         if (f - 1) % 4:
             raise Tolak("Jumlah frame Wan harus 4n+1 (33, 49, 81, ...).")
+    try:
+        wf = comfy.isi(comfy.muat_template(template), params)
+    except ValueError as e:
+        raise Tolak(str(e))
+    cf = _comfy()
     job = f"job-{uuid.uuid4().hex[:8]}"
-    (_job_dir() / f"{job}.json").write_text(json.dumps({"template": template, "params": params, "status": "selesai" if mock() else "antre"}), encoding="utf-8")
-    return {"job_id": job, "mock": mock()}
+    info = {"template": template, "params": params, "status": "selesai" if cf is None else "antre"}
+    if cf is not None:
+        info["prompt_id"] = cf.jalankan(wf)
+    (_job_dir() / f"{job}.json").write_text(json.dumps(info), encoding="utf-8")
+    return {"job_id": job, "mock": cf is None}
 
 
-def comfy_wait(job_id: str, batas_detik: int = 900) -> dict:
+def _job(job_id):
     f = _job_dir() / f"{job_id}.json"
     if not f.exists():
         raise Tolak(f"Job {job_id} tidak dikenal.")
-    return {"job_id": job_id, "status": json.loads(f.read_text(encoding="utf-8"))["status"]}
+    return f, json.loads(f.read_text(encoding="utf-8"))
+
+
+def comfy_wait(job_id: str, batas_detik: int = 1800) -> dict:
+    """Tunggu job selesai (polling pendek, aman untuk batas 100 detik proxy)."""
+    f, info = _job(job_id)
+    if info["status"] == "selesai" or "prompt_id" not in info:
+        return {"job_id": job_id, "status": info["status"]}
+    cf = _comfy()
+    try:
+        cf.tunggu(info["prompt_id"], batas_detik)
+        info["status"] = "selesai"
+    except Exception as e:
+        info["status"] = "gagal"
+        info["error"] = str(e)[:500]
+    f.write_text(json.dumps(info), encoding="utf-8")
+    return {"job_id": job_id, "status": info["status"], "error": info.get("error")}
 
 
 def comfy_download(job_id: str, tujuan: str) -> dict:
-    f = _job_dir() / f"{job_id}.json"
-    if not f.exists():
-        raise Tolak(f"Job {job_id} tidak dikenal.")
-    info = json.loads(f.read_text(encoding="utf-8"))
+    """Unduh hasil job ke folder/file tujuan (di PC)."""
+    f, info = _job(job_id)
     ext = ".png" if info["template"] == "keyframe_qwen_edit_lora" else ".mp4"
     tujuan_p = Path(tujuan)
     if tujuan_p.suffix == "":
         tujuan_p = tujuan_p / f"{job_id}{ext}"
-    if mock():
+    if "prompt_id" not in info:
         from . import media
         if ext == ".png":
             _png(tujuan_p, 432, 768)
         else:
             media.video_contoh(tujuan_p, detik=float(info["params"].get("frames", 49)) / 16)
-    return {"file": str(tujuan_p), "mock": mock()}
+        return {"file": str(tujuan_p), "mock": True}
+    cf = _comfy()
+    berkas = cf.keluaran(cf.riwayat(info["prompt_id"]) or {})
+    if not berkas:
+        raise Tolak("Job belum punya keluaran.")
+    hasil = [str(cf.unduh(b, tujuan_p if i == 0 else tujuan_p.with_name(f"{tujuan_p.stem}_{i}{tujuan_p.suffix}"))) for i, b in enumerate(berkas)]
+    return {"file": hasil[0], "semua": hasil, "mock": False}

@@ -76,7 +76,11 @@ def test_comfy_mock(tmp_path):
     alat.pod_start()
     with pytest.raises(alat.Tolak, match="4n\\+1"):
         alat.comfy_run("wan22_flf2v_draft", {"frames": 50})
-    job = alat.comfy_run("wan22_flf2v_draft", {"frames": 33, "prompt": "x"})["job_id"]
+    with pytest.raises(alat.Tolak, match="kurang"):
+        alat.comfy_run("wan22_flf2v_draft", {"frames": 33, "prompt": "x"})
+    p = {"frames": 33, "prompt": "x", "negative": "y", "seed": 1, "width": 480, "height": 832,
+         "start_image": "a.png", "end_image": "b.png"}
+    job = alat.comfy_run("wan22_flf2v_draft", p)["job_id"]
     assert alat.comfy_wait(job)["status"] == "selesai"
     f = alat.comfy_download(job, str(tmp_path))["file"]
     assert f.endswith(".mp4")

@@ -9,11 +9,17 @@
   <p class="mute">Disimpan di file <code>.env</code> di PC, tidak pernah di-commit atau ditampilkan utuh.</p>
   <label>GPU default<input name="gpu_default" value="{{ s.gpu_default }}"></label>
   <label>Harga per jam (USD)<input name="harga_per_jam" value="{{ s.harga_per_jam }}" inputmode="decimal"></label>
+  <label>Cloud
+    <select name="runpod_cloud"><option value="SECURE" {{ 'selected' if s.runpod_cloud == 'SECURE' }}>Secure Cloud (wajib kalau pakai network volume)</option>
+    <option value="COMMUNITY" {{ 'selected' if s.runpod_cloud == 'COMMUNITY' }}>Community Cloud (lebih murah, tanpa network volume)</option></select></label>
+  <label>Network volume ID<input name="runpod_volume_id" value="{{ s.runpod_volume_id }}" placeholder="kosong = tanpa volume"></label>
+  <label>Data center<input name="runpod_data_center" value="{{ s.runpod_data_center }}" placeholder="harus sama dengan data center volume, mis. EU-RO-1"></label>
   <label>Kurs USD → Rupiah<input name="kurs_usd" value="{{ s.kurs_usd }}" inputmode="numeric"></label>
 </section>
 <section class="kartu"><h2>Pengaman biaya</h2>
   <label>Batas harian (USD)<input name="batas_harian_usd" value="{{ s.batas_harian_usd }}" inputmode="decimal"></label>
   <label>Batas bulanan (USD)<input name="batas_bulanan_usd" value="{{ s.batas_bulanan_usd }}" inputmode="decimal"></label>
+  <label>Batas lama satu sesi pod (jam)<input name="maks_jam_sesi" value="{{ s.maks_jam_sesi }}" inputmode="decimal"></label>
   <label>Matikan pod kalau idle (menit)<input name="auto_stop_menit" value="{{ s.auto_stop_menit }}" inputmode="numeric"></label>
 </section>
 <section class="kartu"><h2>Kerja</h2>

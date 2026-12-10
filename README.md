@@ -20,7 +20,13 @@ Agen tidak bisa menyalakan pod sendiri: Bi harus klik izin di dashboard (GPU & B
 - M2 studio-mcp: 35 tool, mode mock (`STUDIO_MOCK=1`)
 - M3 Perusahaan: 16 agen, 11 skill, 4 slash command
 - M4 Alat media lokal: FFmpeg (ikut terpasang lewat imageio-ffmpeg), librosa, OpenCV, PySceneDetect. DINOv2 opsional: `uv sync --group dinov2`
-- M5–M7: belum
+- M5 Pabrik GPU: klien RunPod REST v2 + ComfyUI, 5 workflow, `scripts/setup_volume.sh`, `scripts/train_lora.sh`, penjaga idle di dalam pod + di dashboard, batas biaya & jam sesi. Belum dicoba dengan GPU sungguhan.
+- M6–M7: belum
+
+## Menyiapkan RunPod (sekali)
+1. Buat network volume ±150 GB di Secure Cloud (data center yang punya RTX 4090/A6000). Catat ID & data center di Pengaturan.
+2. Isi API key di Pengaturan, matikan mode mock.
+3. Izinkan & nyalakan pod di GPU & Biaya. Buka Jupyter pod, unggah folder `scripts/`, jalankan `bash scripts/setup_volume.sh`, lalu restart pod.
 
 ## Tes
 `uv run pytest`

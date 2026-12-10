@@ -26,16 +26,20 @@ Channel dimonetisasi: hanya komponen yang aman untuk penggunaan komersial.
 | Transformers | Apache-2.0 | |
 | Pillow | MIT-CMU (HPND) | |
 
-## Direncanakan (M5, diverifikasi ulang sebelum dipasang)
-| Komponen | Lisensi (perkiraan, wajib dicek) |
-|---|---|
-| ComfyUI | GPL-3.0 (alat, berjalan di pod) |
-| Wan 2.2 I2V 14B | Apache-2.0 |
-| LightX2V distill 4 langkah | cek di model card |
-| Qwen-Image-Edit | Apache-2.0 |
-| RIFE | MIT |
-| Real-ESRGAN | BSD-3-Clause |
-| ai-toolkit (ostris) | MIT |
+## Model & alat GPU (diverifikasi di Hugging Face / GitHub, 10 Des 2026)
+| Komponen | File / repo | Lisensi |
+|---|---|---|
+| Wan 2.2 I2V 14B (fp8, repackaged) | Comfy-Org/Wan_2.2_ComfyUI_Repackaged | Apache-2.0 |
+| LightX2V 4 langkah (LoRA Wan 2.2 I2V) | Comfy-Org/Wan_2.2_ComfyUI_Repackaged (split_files/loras) | Apache-2.0 |
+| UMT5-XXL fp8, VAE Wan 2.1 | Comfy-Org/Wan_2.2_ComfyUI_Repackaged | Apache-2.0 |
+| Qwen-Image-Edit-2511 fp8mixed | Comfy-Org/Qwen-Image-Edit_ComfyUI | Apache-2.0 |
+| Qwen-Image-Edit-2511 Lightning 4 langkah | lightx2v/Qwen-Image-Edit-2511-Lightning | Apache-2.0 |
+| Qwen2.5-VL 7B fp8, VAE Qwen-Image | Comfy-Org/Qwen-Image_ComfyUI | Apache-2.0 |
+| Real-ESRGAN x4plus | Comfy-Org/Real-ESRGAN_repackaged | BSD-3-Clause |
+| ComfyUI-Frame-Interpolation (RIFE) | Fannovel16/ComfyUI-Frame-Interpolation | MIT |
+| ai-toolkit | ostris/ai-toolkit | MIT |
+| ComfyUI (template resmi RunPod `runpod/comfyui:cuda12.8`) | comfyanonymous/ComfyUI | GPL-3.0 (alat; hasil gambar/video tidak terikat) |
+| httpx | encode/httpx | BSD-3-Clause |
 
 ## Ditolak
 | Komponen | Alasan |

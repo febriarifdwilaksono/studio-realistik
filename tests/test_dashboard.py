@@ -18,7 +18,7 @@ def test_data_sementara():
 
 
 HALAMAN = ["/", "/persetujuan", "/pustaka", "/pustaka?kategori=musik", "/pustaka?kategori=gerakan",
-           "/cacat", "/gpu", "/agen", "/pengaturan", "/panduan", "/episode/1", "/persetujuan/1"]
+           "/cacat", "/gpu", "/lora", "/agen", "/pengaturan", "/panduan", "/episode/1", "/persetujuan/1"]
 
 
 @pytest.mark.parametrize("url", HALAMAN)
