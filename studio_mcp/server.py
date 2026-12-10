@@ -17,7 +17,7 @@ mcp = MCPServer(
 
 TOOLS = [
     # episode
-    alat.episode_create, alat.episode_get, alat.episode_update, alat.shot_upsert, alat.shot_list, alat.asset_register,
+    alat.episode_create, alat.episode_list, alat.episode_get, alat.episode_update, alat.shot_upsert, alat.shot_list, alat.asset_register,
     # gerbang
     alat.gate_request, alat.gate_status, alat.gate_auto,
     # pustaka

@@ -115,6 +115,15 @@ def episode_create(judul: str, tema: str = "") -> dict:
     return {"id": eid, "folder": str(folder_episode(eid))}
 
 
+def episode_list(status: str = "") -> list:
+    """Daftar episode (terbaru dulu). status kosong = semua; contoh: berjalan, menunggu, selesai, ditandai."""
+    c = _con()
+    q = "SELECT id, judul, fase, status, updated_at FROM episodes" + (" WHERE status=?" if status else "") + " ORDER BY updated_at DESC LIMIT 50"
+    r = [dict(x, nama_fase=db.NAMA_FASE.get(x["fase"])) for x in c.execute(q, (status,) if status else ())]
+    c.close()
+    return r
+
+
 def episode_get(episode_id: int) -> dict:
     c = _con()
     e = c.execute("SELECT * FROM episodes WHERE id=?", (episode_id,)).fetchone()
