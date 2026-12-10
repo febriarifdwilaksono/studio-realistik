@@ -6,12 +6,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from urllib.parse import quote
+
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from studio import config, db, seed
 from studio.perusahaan import AGEN, DEPARTEMEN
+from studio_mcp import alat
 
 DIR = Path(__file__).resolve().parent
 
@@ -45,6 +48,23 @@ def waktu(iso):
 
 
 tpl.env.filters["waktu"] = waktu
+tpl.env.filters["berkas"] = lambda p: f"/file?p={quote(str(p))}" if p else ""
+
+
+def _folder_boleh():
+    c = con()
+    f = db.setting(c, "folder_episode")
+    c.close()
+    return [config.DATA_DIR.resolve()] + ([Path(f).resolve()] if f else [])
+
+
+@app.get("/file")
+def berkas(p: str):
+    """Sajikan file media HANYA dari folder data/episode (tidak bisa membaca file lain di PC)."""
+    path = Path(p).resolve()
+    if not any(path.is_relative_to(d) for d in _folder_boleh()) or not path.is_file():
+        return HTMLResponse("Tidak boleh", status_code=404)
+    return FileResponse(path)
 
 
 def con():
@@ -294,28 +314,29 @@ def gpu(request: Request):
 
 @app.post("/gpu/{aksi}", response_class=HTMLResponse)
 def gpu_aksi(request: Request, aksi: str, konfirmasi: str = Form("")):
-    """M1: pod palsu. Menyalakan butuh konfirmasi & menolak kalau batas biaya terlewati."""
-    c = con()
-    b = biaya(c)
-    if aksi == "nyalakan":
-        if konfirmasi != "ya":
-            c.close()
-            return HTMLResponse('<div class="flash bad">Centang konfirmasi biaya dulu.</div>')
-        if b["hari"] >= b["batas_hari"] or b["bulan"] >= b["batas_bulan"]:
-            c.close()
-            return HTMLResponse('<div class="flash bad">Ditolak: batas biaya harian atau bulanan sudah terlewati.</div>')
-        db.set_setting(c, "pod_status", "nyala")
-        db.set_setting(c, "pod_idle_menit", "0")
-        db.aktivitas(c, "Pod dinyalakan (mode mock, tanpa biaya)", "Bi")
-        pesan = "Pod menyala (mock)."
-    elif aksi == "matikan":
-        db.set_setting(c, "pod_status", "mati")
-        db.aktivitas(c, "Pod dimatikan", "Bi")
-        pesan = "Pod dimatikan."
-    else:
+    """Menyalakan butuh centang konfirmasi Bi; batas biaya dicek di studio_mcp.alat."""
+    try:
+        if aksi == "nyalakan":
+            if konfirmasi != "ya":
+                return HTMLResponse('<div class="flash bad">Centang konfirmasi biaya dulu.</div>')
+            alat.izinkan_pod()
+            alat.pod_start()
+            pesan = "Pod menyala" + (" (mock, tanpa biaya)." if alat.mock() else ".")
+        elif aksi == "izinkan":
+            if konfirmasi != "ya":
+                return HTMLResponse('<div class="flash bad">Centang konfirmasi biaya dulu.</div>')
+            alat.izinkan_pod(30)
+            pesan = "Agen boleh menyalakan pod dalam 30 menit ke depan (sekali pakai)."
+        elif aksi == "matikan":
+            alat.pod_stop("dimatikan Bi")
+            pesan = "Pod dimatikan."
+        else:
+            return HTMLResponse("Aksi tidak dikenal", status_code=400)
+    except alat.Tolak as e:
+        c = con()
+        db.set_setting(c, "izin_pod_sampai", "")
         c.close()
-        return HTMLResponse("Aksi tidak dikenal", status_code=400)
-    c.close()
+        return HTMLResponse(f'<div class="flash bad">Ditolak: {e}</div>')
     return HTMLResponse(f'<div class="flash ok">{pesan} Muat ulang halaman untuk melihat status.</div>')
 
 

@@ -55,7 +55,7 @@
     <tbody>
     {% for s in shots %}
     <tr><td>{{ s.urutan }}</td>
-      <td>{% if s.keyframe_awal %}<img class="thumb" src="{{ s.keyframe_awal }}" alt="">{% else %}<div class="thumb kosong"></div>{% endif %}</td>
+      <td>{% if s.keyframe_awal %}<img class="thumb" src="{{ s.keyframe_awal|berkas }}" alt="">{% else %}<div class="thumb kosong"></div>{% endif %}</td>
       <td>{{ s.durasi_ketukan }} ktk<br><small>{{ s.durasi_detik }} dtk</small></td><td>{{ s.jenis }}</td><td>{{ s.blocking }}</td>
       <td>{{ s.pose_awal }} → {{ s.pose_akhir }}</td><td>{{ s.gerak_kamera }}</td><td>{{ s.seed }}</td><td><span class="pill">{{ s.status }}</span></td></tr>
     {% endfor %}
@@ -65,9 +65,9 @@
 
 <div class="dua">
 <section class="kartu"><h2>Animatic</h2>
-  {% if e.animatic_path %}<video controls src="{{ e.animatic_path }}"></video>{% else %}<div class="video kosong">Belum ada animatic</div>{% endif %}</section>
+  {% if e.animatic_path %}<video controls src="{{ e.animatic_path|berkas }}"></video>{% else %}<div class="video kosong">Belum ada animatic</div>{% endif %}</section>
 <section class="kartu"><h2>Video final</h2>
-  {% if e.final_path %}<video controls src="{{ e.final_path }}"></video>{% else %}<div class="video kosong">Belum ada video final</div>{% endif %}</section>
+  {% if e.final_path %}<video controls src="{{ e.final_path|berkas }}"></video>{% else %}<div class="video kosong">Belum ada video final</div>{% endif %}</section>
 </div>
 
 <div class="dua">

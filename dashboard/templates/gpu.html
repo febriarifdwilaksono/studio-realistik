@@ -13,7 +13,8 @@
   {% else %}
     <form hx-post="/gpu/nyalakan" hx-target="#kendali-pod">
       <label class="cek"><input type="checkbox" name="konfirmasi" value="ya"> Aku paham pod mulai menagih ${{ pod.harga }}/jam sampai dimatikan.</label>
-      <button class="btn utama">⏻ Nyalakan pod</button>
+      <div class="baris"><button class="btn utama">⏻ Nyalakan pod sekarang</button>
+      <button class="btn" hx-post="/gpu/izinkan" hx-target="#kendali-pod" hx-include="closest form">Izinkan agen menyalakan (30 mnt)</button></div>
     </form>
   {% endif %}
   {% if mock %}<p class="mute">Mode mock: tombol ini tidak menyewa GPU sungguhan. Integrasi asli di M5.</p>{% endif %}
