@@ -1,9 +1,6 @@
 ---
-description: Ringkasan semua episode, gerbang, dan biaya
+description: Ringkasan semua project, video, gerbang, dan biaya
 ---
 
-Tampilkan ringkasan singkat dalam Bahasa Indonesia:
-- Episode yang berjalan (fase, status) — dari `mcp__studio__episode_list`.
-- Gerbang yang menunggu Bi.
-- `mcp__studio__cost_summary` dan `mcp__studio__pod_status`.
-Jangan mengubah apa pun.
+Panggil `mcp__studio__project_list`, `mcp__studio__video_list`, `mcp__studio__cost_summary`, `mcp__studio__pod_status`.
+Ringkas dalam Bahasa Indonesia santai: video per fase, gerbang yang menunggu Bi, biaya hari ini/bulan ini, status pod.

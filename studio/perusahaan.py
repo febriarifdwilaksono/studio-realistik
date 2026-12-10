@@ -1,22 +1,16 @@
-"""Daftar agen per departemen (sumber: brief). File .claude/agents/*.md dibuat di M3."""
+"""Daftar agen Studio Video Realistik per departemen. File agen ada di .claude/agents/<nama>.md."""
 
 AGEN = [
-    ("Direksi", "produser", "Menjalankan pipeline episode fase demi fase, memanggil subagent, berhenti di gerbang manusia", []),
-    ("Kreatif", "riset-tren", "Cari tema emosi yang sedang naik dari sumber gratis", []),
-    ("Kreatif", "ide-penilai", "20 ide, nilai rubrik 25 poin, pilih 1 logline", ["narasi"]),
-    ("Kreatif", "penulis", "Beat sheet 5 babak + kurva emosi", ["narasi"]),
-    ("Kreatif", "kritikus", "Penonton skeptis: paham tanpa suara, logika, klise (maks 3 putaran)", ["narasi"]),
-    ("Musik", "musik", "Pilih lagu sesuai kurva emosi, beat map, potong 16-20 detik", ["musik-beatmap"]),
-    ("Produksi", "sutradara", "Shot list: durasi ketukan, jenis shot, blocking, pose, kamera", ["sutradara-blocking"]),
-    ("Produksi", "kontinuitas", "Tempel karakter, baju, lokasi, properti dari pustaka ke tiap prompt", ["kontinuitas"]),
-    ("Produksi", "animatic", "Gambar kasar per shot + sambung dengan lagu", ["edit-ffmpeg"]),
-    ("Visual", "keyframe", "Gambar awal lalu gambar akhir, 4 variasi", ["prompt-keyframe", "kontinuitas"]),
-    ("Visual", "qc-gambar", "Visi Claude + skor kemiripan DINOv2", ["qc-gambar"]),
-    ("Animasi", "animator", "Wan 2.2 First-Last Frame, 2-3 seed", ["prompt-gerak"]),
-    ("Animasi", "finishing", "RIFE + Real-ESRGAN ke 1080x1920", ["finishing"]),
-    ("Animasi", "qc-video", "Sampel frame + metrik OpenCV + visi Claude", ["qc-video"]),
-    ("Pasca", "editor", "FFmpeg: potong di ketukan, LUT, grain, -14 LUFS, uji loop", ["edit-ffmpeg"]),
-    ("Distribusi", "publisher", "Judul, caption, tagar; upload manual", ["publisher"]),
+    ('Direksi', 'produser', 'Orkestrator video talking head. Pakai untuk menjalankan atau melanjutkan satu video fase demi fase dan berhenti di gerbang manusia.', []),
+    ('Kreatif', 'riset-topik', 'Cari topik resilience (atau niche project) yang sedang dicari orang, lalu pilih satu topik + sudut pandang + hook.', ['riset-resilience']),
+    ('Kreatif', 'penulis', 'Tulis naskah talking head yang diucapkan tokoh: hook, isi, penutup; panjang sesuai durasi.', ['naskah-talking-head', 'riset-resilience']),
+    ('Kreatif', 'kritikus', 'Penonton skeptis yang menguji naskah: hook, klaim berlebihan, nasihat berbahaya, klise, enak diucapkan.', ['naskah-talking-head']),
+    ('Produksi', 'pengisi-suara', 'Buat suara tiap segmen dari kloning suara asli tokoh (VoxCPM2 di GPU).', ['suara-kloning']),
+    ('Produksi', 'qc-suara', 'QC suara: kemiripan dengan suara asli, salah ucap, suara robot; memutuskan G2.', ['suara-kloning']),
+    ('Produksi', 'pembuat-wajah', 'Buat klip tokoh berbicara per segmen dengan Wan2.2-S2V (foto tokoh + suara).', ['wajah-bicara']),
+    ('Produksi', 'qc-wajah', 'QC klip: wajah tetap sama dengan foto, bibir sinkron, mata, tangan, flicker; memutuskan G3.', ['qc-talking-head']),
+    ('Pasca', 'editor', 'Rakit master, caption per kata, dan ekspor siap unggah untuk YouTube, Shorts, TikTok, Reels.', ['edit-ekspor']),
+    ('Distribusi', 'publisher', 'Siapkan judul, deskripsi, tagar per platform plus label konten AI. Unggah dilakukan Bi sendiri.', ['publikasi-platform']),
 ]
 
 DEPARTEMEN = list(dict.fromkeys(a[0] for a in AGEN))

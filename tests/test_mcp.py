@@ -1,94 +1,137 @@
+"""Alur talking head lengkap lewat tool studio-mcp (mode mock: tanpa GPU, tanpa biaya; media lokal sungguhan)."""
 import asyncio
 import json
 
 import pytest
 
 from studio import db
-from studio_mcp import alat
+from studio_mcp import alat, comfy, media
 from studio_mcp.server import mcp
+from tests.bantu import naskah, project_siap, setujui
 
 
-def panggil(nama, **arg):
-    try:
-        r = asyncio.run(mcp.call_tool(nama, arg))
-    except Exception as e:
-        raise RuntimeError(str(e)) from e
-    if getattr(r, "is_error", False) or getattr(r, "isError", False):
-        raise RuntimeError(r.content[0].text)
-    teks = r.content[0].text if r.content else "null"
-    return json.loads(teks) if teks[:1] in "{[" else teks
-
-
-def test_semua_tool_brief_terdaftar():
+def test_semua_tool_terdaftar():
     nama = {t.name for t in asyncio.run(mcp.list_tools())}
-    wajib = {"episode_create", "episode_get", "episode_update", "shot_upsert", "shot_list", "asset_register",
-             "gate_request", "gate_status", "library_list", "library_get", "library_add", "music_analyze",
-             "music_trim", "frames_extract", "qc_metrics", "identity_score", "animatic_build", "ffmpeg_cut",
-             "ffmpeg_concat", "audio_mix", "loop_check", "pod_status", "pod_start", "pod_stop", "pod_create",
-             "cost_summary", "comfy_upload_image", "comfy_run", "comfy_wait", "comfy_download", "defect_add",
-             "activity_add"}
+    wajib = {"project_get", "video_create", "naskah_set", "gate_request", "gate_auto", "suara_buat", "suara_nilai",
+             "wajah_buat", "caption_buat", "master_rakit", "ekspor_platform", "pod_start", "pod_stop", "cost_summary",
+             "comfy_run", "defect_add", "activity_add"}
     assert wajib <= nama
+    assert not ({"episode_create", "shot_upsert", "animatic_build", "library_add"} & nama)  # sisa studio animasi sudah dibuang
 
 
-def test_alur_episode_sampai_g1_terlihat_di_db():
-    e = panggil("episode_create", judul="Uji MCP", tema="haru")
-    eid = e["id"]
-    panggil("episode_update", episode_id=eid, perubahan={"logline": "Anak + payung + peduli", "fase": 1,
-                                                          "skor_rubrik": {"universal": 5}})
-    panggil("shot_upsert", episode_id=eid, urutan=1, data={"durasi_ketukan": 2, "durasi_detik": 1.5, "jenis": "wide"})
-    panggil("shot_upsert", episode_id=eid, urutan=1, data={"jenis": "close-up"})
-    assert len(alat.shot_list(eid)) == 1
-    g = panggil("gate_request", episode_id=eid, gate="G1", ringkasan="Cerita siap")
-    assert g["status"] == "menunggu"
-    assert panggil("gate_status", episode_id=eid, gate="G1")["boleh_lanjut"] is False
-    c = db.connect()
-    assert c.execute("SELECT status FROM episodes WHERE id=?", (eid,)).fetchone()[0] == "menunggu"
-    c.execute("UPDATE gates SET status='disetujui' WHERE id=?", (g["id"],))
-    c.commit()
+def test_project_pertama_resilience():
+    c = db.connect(); db.init(c)
+    from studio import seed
+    seed.isi(c)
+    p = c.execute("SELECT * FROM projects ORDER BY id LIMIT 1").fetchone()
     c.close()
-    assert panggil("gate_status", episode_id=eid, gate="G1")["boleh_lanjut"] is True
-    ep = panggil("episode_get", episode_id=eid)
-    assert ep["skor_rubrik"] == {"universal": 5} and ep["shots"][0]["jenis"] == "close-up"
+    assert "resilience" in p["niche"] and json.loads(p["platform"]) == ["youtube", "shorts", "tiktok", "reels"]
+    r = alat.project_get(p["id"])
+    assert r["orientasi"] == ["vertikal", "horizontal"] and r["target_kata"] == 138
+
+
+def test_naskah_dicek_panjangnya():
+    pid = project_siap(durasi=20)  # 20 dtk = 46 kata
+    vid = alat.video_create(pid, "Uji panjang")["id"]
+    with pytest.raises(alat.Tolak, match="target 46"):
+        alat.naskah_set(vid, naskah(20))
+    with pytest.raises(alat.Tolak, match="Maks 40"):
+        alat.naskah_set(vid, naskah(46, per_segmen=46))
+    with pytest.raises(alat.Tolak, match="bingkai"):
+        alat.naskah_set(vid, [{"teks": "x " * 30, "bingkai": "lebar"}])
+    r = alat.naskah_set(vid, naskah(46))
+    assert r["kata"] == 46 and r["segmen"] == 3
+
+
+def test_durasi_per_video_bisa_beda():
+    pid = project_siap(durasi=60)
+    r = alat.video_create(pid, "Video panjang", durasi_detik=300)
+    assert r["durasi_detik"] == 300 and r["target_kata"] == 690
+    with pytest.raises(alat.Tolak):
+        alat.video_create(pid, "terlalu pendek", durasi_detik=5)
+
+
+def test_produksi_ditolak_tanpa_izin_dan_tanpa_g1():
+    pid = project_siap()
+    vid = alat.video_create(pid, "Uji izin")["id"]
+    alat.naskah_set(vid, naskah(46))
+    with pytest.raises(alat.Tolak, match="G1"):
+        alat.suara_buat(vid, 1)
+    c = db.connect()
+    c.execute("UPDATE tokoh SET izin=0 WHERE id=(SELECT tokoh_id FROM projects WHERE id=?)", (pid,)); c.commit(); c.close()
+    alat.gate_request(vid, "G1", "naskah siap")
+    setujui(vid, "G1")
+    with pytest.raises(alat.Tolak, match="izin pemakaian wajah"):
+        alat.suara_buat(vid, 1)
+
+
+def test_alur_lengkap_sampai_ekspor_empat_platform():
+    pid = project_siap(durasi=20)
+    vid = alat.video_create(pid, "Bangkit setelah gagal", "gagal usaha")["id"]
+    alat.naskah_set(vid, naskah(46), hook="Aku pernah bangkrut dua kali.")
+    g = alat.gate_request(vid, "G1", "hook + 3 segmen")
+    assert g["status"] == "menunggu" and alat.video_get(vid)["status"] == "menunggu"
+    setujui(vid, "G1")
+    for s in alat.segmen_list(vid):
+        r = alat.suara_buat(vid, s["urutan"])
+        assert r["detik"] > 1
+        assert alat.suara_nilai(vid, s["urutan"])["lulus"]
+    narasi = alat.narasi_gabung(vid)
+    assert len(narasi["mulai_segmen"]) == 3
+    alat.gate_auto(vid, "G2", True, "mirip")
+    for s in alat.segmen_list(vid):
+        for o in ("vertikal", "horizontal"):
+            alat.wajah_buat(vid, s["urutan"], o)
+    alat.gate_auto(vid, "G3", True, "bibir sinkron")
+    assert alat.caption_buat(vid)["kata"] == 46
+    m = alat.master_rakit(vid)
+    assert (m["vertikal"]["lebar"], m["vertikal"]["tinggi"]) == (1080, 1920)
+    assert (m["horizontal"]["lebar"], m["horizontal"]["tinggi"]) == (1920, 1080)
+    assert abs(m["vertikal"]["durasi"] - narasi["durasi"]) < 0.5
+    e = alat.ekspor_platform(vid)
+    assert set(e) == {"youtube", "shorts", "tiktok", "reels"}
+    assert (e["tiktok"]["lebar"], e["tiktok"]["tinggi"]) == (1080, 1920)
+    assert (e["youtube"]["lebar"], e["youtube"]["tinggi"]) == (1920, 1080)
+    v = alat.video_get(vid)
+    assert v["fase"] == 5 and set(v["ekspor"]) == set(e)
+
+
+def test_hanya_vertikal_tidak_render_horizontal():
+    pid = project_siap(platform=("tiktok", "reels"))
+    assert alat.project_get(pid)["orientasi"] == ["vertikal"]
 
 
 def test_gate_auto_tiga_kali_gagal_ditandai():
-    eid = alat.episode_create("Uji G3")["id"]
-    for i in range(2):
-        assert alat.gate_auto(eid, "G3", False, "jari")["ditandai"] is False
-    assert alat.gate_auto(eid, "G3", False, "jari")["ditandai"] is True
+    pid = project_siap()
+    vid = alat.video_create(pid, "Uji QC")["id"]
+    for _ in range(2):
+        assert not alat.gate_auto(vid, "G3", False, "bibir telat")["ditandai"]
+    r = alat.gate_auto(vid, "G3", False, "bibir telat")
+    assert r["ditandai"] and alat.video_get(vid)["status"] == "ditandai"
     with pytest.raises(alat.Tolak):
-        alat.gate_auto(eid, "G1", True, "x")
+        alat.gate_auto(vid, "G1", True, "x")
+    with pytest.raises(alat.Tolak):
+        alat.gate_request(vid, "G2", "x")
 
 
 def test_pod_tidak_bisa_nyala_tanpa_izin_bi():
-    alat.pod_stop()
-    with pytest.raises(RuntimeError, match="izin"):
-        panggil("pod_start")
-    alat.izinkan_pod(5)
-    assert panggil("pod_start")["status"] == "nyala"
-    assert alat.pod_status()["izin_aktif"] is False  # izin sekali pakai
-    alat.pod_idle_tick(99)
-    assert alat.pod_status()["status"] == "mati"
+    c = db.connect(); db.init(c); db.set_setting(c, "izin_pod_sampai", ""); c.close()
+    with pytest.raises(alat.Tolak, match="izin"):
+        alat.pod_start()
 
 
-def test_comfy_mock(tmp_path):
-    alat.izinkan_pod(5)
-    alat.pod_start()
-    with pytest.raises(alat.Tolak, match="4n\\+1"):
-        alat.comfy_run("wan22_flf2v_draft", {"frames": 50})
-    with pytest.raises(alat.Tolak, match="kurang"):
-        alat.comfy_run("wan22_flf2v_draft", {"frames": 33, "prompt": "x"})
-    p = {"frames": 33, "prompt": "x", "negative": "y", "seed": 1, "width": 480, "height": 832,
-         "start_image": "a.png", "end_image": "b.png"}
-    job = alat.comfy_run("wan22_flf2v_draft", p)["job_id"]
-    assert alat.comfy_wait(job)["status"] == "selesai"
-    f = alat.comfy_download(job, str(tmp_path))["file"]
-    assert f.endswith(".mp4")
-    alat.pod_stop()
+def test_s2v_disambung_per_77_frame():
+    wf = comfy.bangun_s2v({"foto": "a.png", "audio": "a.wav", "prompt": "p", "lebar": 480, "tinggi": 832,
+                           "frames": 16 * 12 + 1, "seed": 1, "awalan": "x"})
+    jenis = [v["class_type"] for v in wf.values()]
+    assert jenis.count("WanSoundImageToVideo") == 1 and jenis.count("WanSoundImageToVideoExtend") == 2  # 193 frame = 3 potongan
+    for k, v in wf.items():
+        for x in v["inputs"].values():
+            if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str):
+                assert x[0] in wf, (k, x)
 
 
-def test_pustaka_musik_wajib_lisensi():
+def test_defect_jenis_talking_head():
+    assert alat.defect_add("bibir tidak sinkron", "telat 3 frame")["id"]
     with pytest.raises(alat.Tolak):
-        alat.library_add("musik", "Lagu tanpa lisensi")
-    assert alat.library_add("musik", "Lagu", {"bpm": 90}, lisensi="CC0")["id"]
-    assert alat.defect_add("jari", "uji")["id"]
+        alat.defect_add("jari", "x")

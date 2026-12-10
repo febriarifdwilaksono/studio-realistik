@@ -1,21 +1,27 @@
 {% extends "base.html" %}
 {% block isi %}
 <h1><span class="pill">{{ g.gate }}</span> {{ GERBANG[g.gate][0] }} · {{ g.judul }}</h1>
-<p><a href="/episode/{{ g.episode_id }}">Buka detail episode →</a></p>
+<p><a href="/video/{{ g.video_id }}">Buka detail video →</a></p>
 <section class="kartu">
   <h2>Ringkasan dari agen</h2>
   <p>{{ g.ringkasan or '-' }}</p>
   {% if g.gate == 'G1' %}
-    <p class="besar">{{ g.logline or '' }}</p>
-    {% set bs = g.beat_sheet|js([]) %}
-    {% if bs %}<ol class="beat">{% for b in bs %}<li><b>{{ b.babak }}</b> <small>{{ b.mulai }}–{{ b.selesai }} dtk</small><br>{{ b.isi }}</li>{% endfor %}</ol>{% endif %}
-  {% elif g.gate == 'G2' %}
-    {% if g.animatic_path or g.file_preview %}<video controls src="{{ (g.file_preview or g.animatic_path)|berkas }}"></video>{% else %}<div class="video kosong">Animatic belum ada (data contoh)</div>{% endif %}
-  {% elif g.gate == 'G5' %}
-    {% if g.final_path or g.file_preview %}<video controls src="{{ (g.file_preview or g.final_path)|berkas }}"></video>{% else %}<div class="video kosong">Video final belum ada (data contoh)</div>{% endif %}
+    {% if g.topik %}<p><b>Topik:</b> {{ g.topik }}</p>{% endif %}
+    {% if g.hook %}<p class="besar">“{{ g.hook }}”</p>{% endif %}
+    <p class="mute">{{ kata }} kata · target {{ target_kata }} kata ({{ g.durasi_detik }} dtk)</p>
+    <ol class="beat">{% for s in segmen %}<li><small>{{ s.bingkai }} · {{ s.ekspresi or '-' }}</small><br>{{ s.teks }}</li>{% endfor %}</ol>
+    <h3>Cek sebelum approve</h3>
+    <ul class="cek">
+      {% for c in ['Hook 3 detik pertama bikin berhenti scroll', 'Kalimatnya memang akan kamu ucapkan sendiri', 'Tidak ada nasihat medis atau janji berlebihan', 'Ada langkah konkret untuk penonton'] %}
+      <li><label><input type="checkbox" class="cek-g5"> {{ c }}</label></li>{% endfor %}
+    </ul>
+  {% elif g.gate == 'G4' %}
+    {% if g.file_preview %}<video class="video" controls src="{{ g.file_preview|berkas }}"></video>{% endif %}
+    {% if ekspor %}<p>{% for pl, f in ekspor.items() %}<a class="btn kecil" href="{{ f|berkas }}" target="_blank">{{ PLATFORM[pl].nama if pl in PLATFORM else pl }}</a> {% endfor %}</p>{% endif %}
+    {% if not g.file_preview and not ekspor %}<div class="video kosong">Video belum ada</div>{% endif %}
     <h3>Checklist akhir</h3>
     <ul class="cek">
-      {% for c in ['Cerita paham tanpa suara', 'Wajah & baju karakter konsisten', 'Tidak ada jari/tubuh aneh', 'Potongan pas di ketukan', 'Loop mulus ke awal', 'Suara -14 LUFS, tidak pecah', 'Lisensi lagu tercatat'] %}
+      {% for c in ['Wajah benar-benar mirip dan konsisten', 'Suara mirip suaramu, tidak ada salah ucap', 'Bibir pas dengan suara', 'Tidak ada tangan/gigi/mata aneh', 'Caption benar dan tidak menutupi wajah', 'Siap pasang label konten AI saat unggah'] %}
       <li><label><input type="checkbox" class="cek-g5"> {{ c }}</label></li>{% endfor %}
     </ul>
   {% endif %}
@@ -24,9 +30,9 @@
 {% if g.status == 'menunggu' %}
 <section class="kartu" id="keputusan">
   <form>
-    <label>Catatan untuk agen (wajib kalau menolak)<textarea name="catatan" rows="3" placeholder="mis. Puncak kurang kuat, ganti aksi kucing"></textarea></label>
+    <label>Catatan untuk agen (wajib kalau menolak)<textarea name="catatan" rows="3" placeholder="mis. Hook kurang kena, contoh kedua terlalu umum"></textarea></label>
     <div class="baris">
-      <button class="btn utama" hx-post="/persetujuan/{{ g.id }}/setujui" hx-target="#keputusan" {% if g.gate == 'G5' %}data-butuh-cek="1"{% endif %}>✔ Approve</button>
+      <button class="btn utama" hx-post="/persetujuan/{{ g.id }}/setujui" hx-target="#keputusan" data-butuh-cek="1">✔ Approve</button>
       <button class="btn bahaya" hx-post="/persetujuan/{{ g.id }}/tolak" hx-target="#hasil-tolak">✖ Tolak</button>
     </div>
     <div id="hasil-tolak"></div>

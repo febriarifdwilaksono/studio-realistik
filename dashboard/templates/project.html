@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>{{ p.nama }}</h1>
+{% if tersimpan %}<div class="flash ok">Tersimpan.</div>{% endif %}
+{% if kesiapan %}
+<section class="kartu sorot"><h2>Belum siap produksi</h2><ul class="daftar">{% for m in kesiapan %}<li>{{ m }}</li>{% endfor %}</ul></section>
+{% endif %}
+
+<section class="aksi-besar">
+  <form hx-post="/video/baru" hx-target="#hasil-perintah" class="baris">
+    <input type="hidden" name="project_id" value="{{ p.id }}">
+    <input name="topik" placeholder="Topik (opsional)">
+    <button class="btn utama besar">＋ Video baru di project ini</button>
+  </form>
+  <div id="hasil-perintah"></div>
+</section>
+
+<div class="dua">
+<section class="kartu">
+  <h2>Pengaturan project</h2>
+  <form method="post" action="/project/{{ p.id }}">
+    <label>Nama<input name="nama" value="{{ p.nama }}"></label>
+    <label>Niche<input name="niche" value="{{ p.niche }}"></label>
+    <label>Pilar konten (satu per baris)<textarea name="pilar" rows="5">{{ pilar|join('\n') }}</textarea></label>
+    <label>Gaya bicara<textarea name="gaya" rows="2">{{ p.gaya or '' }}</textarea></label>
+    <label>Bahasa<input name="bahasa" value="{{ p.bahasa }}"></label>
+    <fieldset><legend>Durasi bawaan tiap video</legend>
+      <div class="baris">
+        <label>Menit<input type="number" name="durasi_menit" min="0" max="30" value="{{ p.durasi_detik // 60 }}"></label>
+        <label>Detik<input type="number" name="durasi_detik_sisa" min="0" max="59" value="{{ p.durasi_detik % 60 }}"></label>
+      </div>
+      <small class="mute">Sekarang {{ p.durasi_detik }} detik ≈ {{ target_kata }} kata naskah. Tiap video juga bisa beda durasi.</small>
+    </fieldset>
+    <fieldset><legend>Platform</legend>
+      {% for kode, spek in PLATFORM_ALL.items() %}
+      <label class="cek"><input type="checkbox" name="pl_{{ kode }}" {{ 'checked' if kode in platform_dipilih }}> {{ spek.nama }} ({{ spek.w }}x{{ spek.h }}{% if spek.maks_detik %}, maks {{ spek.maks_detik // 60 }} mnt{% endif %})</label>
+      {% endfor %}
+      <small class="mute">Dirender: {{ orientasi|join(' + ') }}. Vertikal dan horizontal sekaligus = biaya GPU dua kali.</small>
+    </fieldset>
+    <label class="cek"><input type="checkbox" name="caption" {{ 'checked' if p.caption }}> Caption per kata dibakar ke video</label>
+    <label>Tokoh<select name="tokoh_id"><option value="">-</option>{% for t in tokoh %}<option value="{{ t.id }}" {{ 'selected' if t.id == p.tokoh_id }}>{{ t.nama }}{{ '' if t.izin else ' (belum izin)' }}</option>{% endfor %}</select></label>
+    <label>Suara<select name="suara_id"><option value="">-</option>{% for s in suara %}<option value="{{ s.id }}" {{ 'selected' if s.id == p.suara_id }}>{{ s.nama }}{{ '' if s.izin else ' (belum izin)' }}</option>{% endfor %}</select></label>
+    <label class="cek"><input type="checkbox" name="arsip" {{ '' if p.aktif else 'checked' }}> Arsipkan project</label>
+    <button class="btn utama">Simpan</button>
+  </form>
+</section>
+<section class="kartu">
+  <h2>Video</h2>
+  <div class="gulir"><table><thead><tr><th>#</th><th>Judul</th><th>Fase</th><th>Status</th><th>Durasi</th></tr></thead><tbody>
+  {% for v in videos %}<tr><td>{{ v.id }}</td><td><a href="/video/{{ v.id }}">{{ v.judul }}</a></td><td>{{ NAMA_FASE[v.fase] }}</td><td class="status-{{ v.status }}">{{ v.status }}</td><td>{{ v.durasi_detik }} dtk</td></tr>
+  {% else %}<tr><td colspan="5" class="mute">Belum ada video.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+</div>
+{% endblock %}

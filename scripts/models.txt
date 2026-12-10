@@ -1,13 +1,11 @@
 # folder_tujuan  repo_huggingface  path_di_repo
-# Semua diverifikasi ada & berlisensi Apache-2.0 / BSD-3 pada 10 Des 2026 (lihat LICENSES.md).
-diffusion_models Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors
-diffusion_models Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors
-loras            Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors
-loras            Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors
+# Diverifikasi ada & berlisensi komersial-aman pada 11 Des 2026 (lihat LICENSES.md).
+# Wajah bicara: Wan2.2-S2V 14B (Apache-2.0), repack resmi Comfy-Org.
+diffusion_models Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_s2v_14B_fp8_scaled.safetensors
+audio_encoders   Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/audio_encoders/wav2vec2_large_english_fp16.safetensors
+loras            Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors
 text_encoders    Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors
 vae              Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/vae/wan_2.1_vae.safetensors
-diffusion_models Comfy-Org/Qwen-Image-Edit_ComfyUI   split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors
-loras            lightx2v/Qwen-Image-Edit-2511-Lightning Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors
-text_encoders    Comfy-Org/Qwen-Image_ComfyUI        split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors
-vae              Comfy-Org/Qwen-Image_ComfyUI        split_files/vae/qwen_image_vae.safetensors
+# Pertajam (opsional): Real-ESRGAN x4plus (BSD-3)
 upscale_models   Comfy-Org/Real-ESRGAN_repackaged    RealESRGAN_x4plus.safetensors
+# Suara VoxCPM2 (Apache-2.0) diunduh otomatis oleh node ComfyUI-VoxCPM saat pertama dipakai.

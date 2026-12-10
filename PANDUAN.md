@@ -1,37 +1,31 @@
 # Panduan harian
 
-## Pagi: nyalakan
-1. Klik dua kali `start.bat`. Dashboard terbuka.
-2. Lihat Beranda: ada yang menunggu keputusanmu? Biaya kemarin wajar?
+## Sekali di awal
+1. Klik dua kali `start.bat`. Dashboard terbuka di `http://localhost:8800`.
+2. **Tokoh**: ganti nama tokoh, unggah foto wajah (menghadap kamera, setengah badan, cahaya rata, latar rapi), tulis deskripsi singkat bahasa Inggris, centang izin.
+3. **Suara**: unggah rekaman suara asli 10-30 detik (ruang sepi, tanpa musik), tulis transkripnya persis, centang izin.
+4. **Project & Video > Resilience**: cek niche, pilar, gaya bicara, durasi (menit + detik), platform, caption. Simpan.
 
-## Bikin episode
-1. Beranda > isi tema (boleh kosong) > **Mulai Episode Baru**.
-2. Salin perintah yang muncul, tempel di Claude Code (folder project). Atau, kalau Pengaturan > Tombol Jalankan = `claude -p`, perintah langsung jalan dan log-nya tampil di dashboard (memakai kuota langganan).
+## Bikin video
+1. Beranda > pilih project, isi topik (boleh kosong) > **Buat Video Baru**.
+2. Salin perintah yang muncul, tempel di Claude Code (folder project). Kalau Pengaturan > Tombol Jalankan = `claude -p`, perintah langsung jalan dan log-nya tampil di dashboard.
 3. Agen bekerja sendiri sampai butuh kamu.
 
-## Tiga keputusanmu
+## Dua keputusanmu
 | Gerbang | Yang dilihat | Tips |
 |---|---|---|
-| G1 Kunci cerita | logline, skor, beat sheet | Bayangkan tanpa suara. Jelas? |
-| G2 Kunci animatic | video kasar + lagu | Titik terakhir sebelum GPU dipakai banyak. Tolak sekarang lebih murah. |
-| G5 QC akhir | video final + checklist | Centang semua, baru Approve. |
+| G1 Setujui naskah | hook, naskah per segmen, jumlah kata | Baca keras-keras. Kalau tidak akan kamu ucapkan sendiri, tolak dengan catatan. |
+| G4 Setujui video akhir | hasil ekspor per platform | Cek wajah, suara, bibir, caption. Centang checklist. |
 
-Tolak = wajib tulis catatan (agen membacanya). Setelah memutuskan, jalankan `/lanjutkan <nomor>`.
+G2 (suara mirip) dan G3 (wajah & bibir) diperiksa agen. Gagal 3 kali = video ditandai untukmu.
+Setelah memutuskan, jalankan `/lanjutkan <nomor>` (tombol ada di halaman).
 
-## Saat agen butuh GPU
-Agen akan berhenti dan bilang butuh izin. Buka GPU & Biaya, centang konfirmasi, lalu:
-- **Nyalakan pod sekarang**, atau
-- **Izinkan agen menyalakan (30 mnt)** supaya agen yang menyalakan saat perlu.
-Lalu jalankan lagi `/lanjutkan <nomor>`.
+## Unggah
+Halaman video berisi file per platform, subtitle SRT, serta judul/deskripsi/tagar per platform. Saat unggah **nyalakan label AI**: YouTube "Altered or synthetic content", TikTok "AI-generated content", Instagram "AI info".
 
-Pod mati sendiri kalau menganggur (bawaan 15 menit), kalau batas biaya tercapai, atau kalau sesi terlalu lama. Selesai kerja, boleh klik **Matikan pod** sendiri.
-
-## Mingguan
-- Log Cacat: cacat apa yang paling sering? Baca "Usulan perubahan SOP" dan putuskan apakah SOP di `.claude/skills/` diubah.
-- Pustaka: tambah lagu (wajib isi lisensi), karakter, lokasi.
-- LoRA: latih karakter baru di halaman LoRA.
+## Uang GPU
+- Pod tidak pernah menyala tanpa izinmu (GPU & Biaya > centang > Izinkan/Nyalakan), mati sendiri saat idle, ditolak kalau batas biaya terlewati.
+- Video untuk YouTube horizontal **dan** vertikal = dirender dua kali. Matikan platform yang tidak dipakai.
 
 ## Kalau ada yang aneh
-- Dashboard tidak terbuka: lihat jendela hitam `start.bat`, cari tulisan error.
-- Agen tidak menemukan tool `studio`: di Claude Code ketik `/mcp`, pastikan `studio` tersambung.
-- Biaya tidak cocok dengan RunPod: angka dashboard adalah perkiraan (durasi × harga). Tagihan resmi ada di console RunPod.
+Lihat Log Cacat dan Aktivitas di Beranda. Mode mock (Pengaturan) membuat semuanya bisa dicoba tanpa biaya.

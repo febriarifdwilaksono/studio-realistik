@@ -21,30 +21,38 @@ Channel dimonetisasi: hanya komponen yang aman untuk penggunaan komersial.
 ## Opsional (`uv sync --group dinov2`)
 | Komponen | Lisensi | Catatan |
 |---|---|---|
-| DINOv2 small (`facebook/dinov2-small`) | Apache-2.0 | skor kemiripan karakter, CPU |
+| DINOv2 small (`facebook/dinov2-small`) | Apache-2.0 | skor kemiripan tampilan (pelengkap QC wajah), CPU |
 | PyTorch | BSD-3-Clause | |
 | Transformers | Apache-2.0 | |
 | Pillow | MIT-CMU (HPND) | |
 
-## Model & alat GPU (diverifikasi di Hugging Face / GitHub, 10 Des 2026)
+## Model & alat GPU (diverifikasi di Hugging Face / GitHub, 11 Des 2026)
 | Komponen | File / repo | Lisensi |
 |---|---|---|
-| Wan 2.2 I2V 14B (fp8, repackaged) | Comfy-Org/Wan_2.2_ComfyUI_Repackaged | Apache-2.0 |
-| LightX2V 4 langkah (LoRA Wan 2.2 I2V) | Comfy-Org/Wan_2.2_ComfyUI_Repackaged (split_files/loras) | Apache-2.0 |
+| Wan2.2-S2V 14B (fp8, repackaged) | Comfy-Org/Wan_2.2_ComfyUI_Repackaged, asli Wan-AI/Wan2.2-S2V-14B | Apache-2.0 |
+| wav2vec2 large (pengenal audio S2V) | Comfy-Org/Wan_2.2_ComfyUI_Repackaged (split_files/audio_encoders) | Apache-2.0 |
+| LightX2V 4 langkah (LoRA, dipakai template resmi S2V) | Comfy-Org/Wan_2.2_ComfyUI_Repackaged (split_files/loras) | Apache-2.0 |
 | UMT5-XXL fp8, VAE Wan 2.1 | Comfy-Org/Wan_2.2_ComfyUI_Repackaged | Apache-2.0 |
-| Qwen-Image-Edit-2511 fp8mixed | Comfy-Org/Qwen-Image-Edit_ComfyUI | Apache-2.0 |
-| Qwen-Image-Edit-2511 Lightning 4 langkah | lightx2v/Qwen-Image-Edit-2511-Lightning | Apache-2.0 |
-| Qwen2.5-VL 7B fp8, VAE Qwen-Image | Comfy-Org/Qwen-Image_ComfyUI | Apache-2.0 |
+| VoxCPM2 (kloning suara) | openbmb/VoxCPM2 | Apache-2.0 |
+| ComfyUI-VoxCPM (node) | wildminder/ComfyUI-VoxCPM | Apache-2.0 |
 | Real-ESRGAN x4plus | Comfy-Org/Real-ESRGAN_repackaged | BSD-3-Clause |
-| ComfyUI-Frame-Interpolation (RIFE) | Fannovel16/ComfyUI-Frame-Interpolation | MIT |
-| ai-toolkit | ostris/ai-toolkit | MIT |
-| ComfyUI (template resmi RunPod `runpod/comfyui:cuda12.8`) | comfyanonymous/ComfyUI | GPL-3.0 (alat; hasil gambar/video tidak terikat) |
+| ComfyUI (template resmi RunPod `runpod/comfyui:cuda12.8`) | comfyanonymous/ComfyUI | GPL-3.0 (alat; hasil video tidak terikat) |
 | httpx | encode/httpx | BSD-3-Clause |
+
+## Cadangan yang sudah dicek (belum dipasang)
+| Komponen | Lisensi |
+|---|---|
+| InfiniteTalk (MeiGen-AI/InfiniteTalk) | Apache-2.0 |
+| Chatterbox (ResembleAI/chatterbox) | MIT |
+| MuseTalk (TMElyralab/MuseTalk) | MIT |
 
 ## Ditolak
 | Komponen | Alasan |
 |---|---|
 | Model wajah pretrained InsightFace | non-komersial |
+| OpenAudio S1 mini (fishaudio) | CC BY-NC-SA, non-komersial |
+| LatentSync 1.6 | OpenRAIL++ (ada batasan pemakaian), tidak dipakai dulu |
+| IndexTTS-2 | lisensi tidak jelas di Hugging Face |
 
-## Musik
-Tiap lagu di pustaka wajib punya kolom lisensi (`library_add` menolak musik tanpa lisensi). CC BY = kredit di caption (dikerjakan agen `publisher`).
+## Wajah dan suara orang asli
+Model berlisensi komersial tidak otomatis memberi hak atas wajah dan suara seseorang. Aplikasi menolak membuat suara atau video sebelum izin tokoh dan pemilik suara dicentang di dashboard. Tiap unggahan memakai label konten AI di platform.

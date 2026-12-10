@@ -1,7 +1,7 @@
 [project]
 name = "studio-realistik"
 version = "0.1.0"
-description = "Studio Animasi AI: perusahaan agen AI untuk Shorts animasi 3D tanpa dialog"
+description = "Studio Video Realistik: pabrik video talking head (tokoh asli, suara kloning) untuk YouTube, TikTok, Instagram"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",

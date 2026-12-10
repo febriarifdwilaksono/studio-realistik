@@ -1,4 +1,4 @@
-"""Dashboard lokal Studio Animasi AI. Tidak memanggil LLM: hanya baca/tulis database & file."""
+"""Dashboard lokal Studio Video Realistik. Tidak memanggil LLM: hanya baca/tulis database & file."""
 import asyncio
 import hmac
 import os
@@ -48,11 +48,11 @@ async def _penjaga():
             c.close()
 
 
-app = FastAPI(title="Studio Animasi AI", lifespan=lifespan)
+app = FastAPI(title="Studio Video Realistik", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=DIR / "static"), name="static")
 tpl = Jinja2Templates(directory=DIR / "templates")
 tpl.env.filters["js"] = db.js
-tpl.env.globals.update(NAMA_FASE=db.NAMA_FASE, FASE=db.FASE, GERBANG=db.GERBANG)
+tpl.env.globals.update(NAMA_FASE=db.NAMA_FASE, FASE=db.FASE, GERBANG=db.GERBANG, PLATFORM_ALL=db.PLATFORM)
 
 LOKAL = {"127.0.0.1", "::1", "localhost", "testclient"}
 
@@ -73,14 +73,14 @@ tpl.env.filters["berkas"] = lambda p: f"/file?p={quote(str(p))}" if p else ""
 
 def _folder_boleh():
     c = con()
-    f = db.setting(c, "folder_episode")
+    f = db.setting(c, "folder_video")
     c.close()
     return [config.DATA_DIR.resolve()] + ([Path(f).resolve()] if f else [])
 
 
 @app.get("/file")
 def berkas(p: str):
-    """Sajikan file media HANYA dari folder data/episode (tidak bisa membaca file lain di PC)."""
+    """Sajikan file media HANYA dari folder data/video (tidak bisa membaca file lain di PC)."""
     path = Path(p).resolve()
     if not any(path.is_relative_to(d) for d in _folder_boleh()) or not path.is_file():
         return HTMLResponse("Tidak boleh", status_code=404)
@@ -149,19 +149,19 @@ def pod(c):
     }
 
 
-def perintah(aksi: str, episode_id=None, tema: str = "") -> str:
+def perintah(aksi: str, video_id=None, project_id=None, topik: str = "") -> str:
     if aksi == "baru":
-        return f'/episode-baru {tema}'.strip()
+        return f"/video-baru {project_id} {topik}".strip()
     if aksi == "lanjut":
-        return f"/lanjutkan {episode_id}"
+        return f"/lanjutkan {video_id}"
     if aksi == "qc":
-        return f"/qc {episode_id}"
+        return f"/qc {video_id}"
     return "/status"
 
 
 def gerbang_menunggu(c):
     return c.execute(
-        "SELECT g.*, e.judul FROM gates g JOIN episodes e ON e.id=g.episode_id "
+        "SELECT g.*, v.judul, p.nama project FROM gates g JOIN videos v ON v.id=g.video_id JOIN projects p ON p.id=v.project_id "
         "WHERE g.status='menunggu' ORDER BY g.created_at"
     ).fetchall()
 
@@ -169,47 +169,53 @@ def gerbang_menunggu(c):
 def ctx(c, **kw):
     kw.setdefault("menunggu_n", len(gerbang_menunggu(c)))
     kw.setdefault("mock", config.env("STUDIO_MOCK", "1") == "1")
+    kw.setdefault("projects_nav", c.execute("SELECT id, nama FROM projects WHERE aktif=1 ORDER BY id").fetchall())
     return kw
+
+
+def _kesiapan(c, p) -> list:
+    return alat._siap_produksi(c, p)
 
 
 # ---------- Halaman ----------
 @app.get("/", response_class=HTMLResponse)
 def beranda(request: Request):
     c = con()
-    eps = c.execute("SELECT * FROM episodes ORDER BY updated_at DESC").fetchall()
+    vids = c.execute("SELECT v.*, p.nama project FROM videos v JOIN projects p ON p.id=v.project_id ORDER BY v.updated_at DESC LIMIT 30").fetchall()
     bulan = datetime.now(timezone.utc).strftime("%Y-%m")
+    projects = c.execute("SELECT * FROM projects WHERE aktif=1 ORDER BY id").fetchall()
     data = ctx(
         c,
         kpi={
-            "berjalan": sum(1 for e in eps if e["status"] in ("berjalan", "menunggu")),
+            "berjalan": sum(1 for v in vids if v["status"] in ("berjalan", "menunggu")),
             "menunggu": len(gerbang_menunggu(c)),
-            "selesai_bulan": sum(1 for e in eps if e["status"] == "selesai" and (e["selesai_at"] or "").startswith(bulan)),
+            "selesai_bulan": c.execute("SELECT COUNT(*) FROM videos WHERE status='selesai' AND substr(selesai_at,1,7)=?", (bulan,)).fetchone()[0],
         },
-        biaya=biaya(c), pod=pod(c), episodes=eps,
+        biaya=biaya(c), pod=pod(c), videos=vids, projects=projects,
+        kesiapan={p["id"]: _kesiapan(c, p) for p in projects},
         gerbang=gerbang_menunggu(c),
-        aktivitas=c.execute("SELECT a.*, e.judul FROM activity a LEFT JOIN episodes e ON e.id=a.episode_id ORDER BY a.created_at DESC LIMIT 10").fetchall(),
-        cacat=c.execute("SELECT d.*, e.judul FROM defects d LEFT JOIN episodes e ON e.id=d.episode_id ORDER BY d.created_at DESC LIMIT 5").fetchall(),
+        aktivitas=c.execute("SELECT a.*, v.judul FROM activity a LEFT JOIN videos v ON v.id=a.video_id ORDER BY a.created_at DESC LIMIT 10").fetchall(),
         mode=db.setting(c, "mode_jalankan"),
     )
     c.close()
     return tpl.TemplateResponse(request, "beranda.html", data)
 
 
-@app.post("/episode/baru", response_class=HTMLResponse)
-def episode_baru(request: Request, tema: str = Form("")):
+@app.post("/video/baru", response_class=HTMLResponse)
+def video_baru(request: Request, project_id: int = Form(...), topik: str = Form("")):
     c = con()
     mode = db.setting(c, "mode_jalankan")
-    db.aktivitas(c, f"Minta episode baru (tema: {tema or 'bebas'})")
+    db.aktivitas(c, f"Minta video baru di project {project_id} (topik: {topik or 'bebas'})")
     c.close()
-    return _beri_perintah(request, perintah("baru", tema=tema), mode)
+    return _beri_perintah(request, perintah("baru", project_id=project_id, topik=topik), mode)
 
 
 @app.post("/jalankan", response_class=HTMLResponse)
-def jalankan(request: Request, aksi: str = Form(...), episode_id: int = Form(None)):
+def jalankan(request: Request, aksi: str = Form(...), video_id: int = Form(None)):
     c = con()
     mode = db.setting(c, "mode_jalankan")
     c.close()
-    return _beri_perintah(request, perintah(aksi, episode_id), mode)
+    return _beri_perintah(request, perintah(aksi, video_id), mode)
 
 
 # ---------- Mode B: claude -p di latar (memakai kuota langganan) ----------
@@ -255,32 +261,114 @@ def claude_log(nama: str):
     return r
 
 
-@app.get("/episode/{eid}", response_class=HTMLResponse)
-def episode(request: Request, eid: int):
+# ---------- Project ----------
+def _platform_form(form) -> list:
+    return [p for p in db.PLATFORM if form.get(f"pl_{p}")]
+
+
+@app.get("/project", response_class=HTMLResponse)
+def project_daftar(request: Request):
     c = con()
-    e = c.execute("SELECT * FROM episodes WHERE id=?", (eid,)).fetchone()
-    if not e:
+    projects = c.execute(
+        "SELECT p.*, t.nama tokoh, s.nama suara, (SELECT COUNT(*) FROM videos v WHERE v.project_id=p.id) n_video "
+        "FROM projects p LEFT JOIN tokoh t ON t.id=p.tokoh_id LEFT JOIN suara s ON s.id=p.suara_id ORDER BY p.aktif DESC, p.id").fetchall()
+    data = ctx(c, projects=projects, kesiapan={p["id"]: _kesiapan(c, p) for p in projects})
+    c.close()
+    return tpl.TemplateResponse(request, "projects.html", data)
+
+
+@app.post("/project")
+def project_buat(nama: str = Form(...), niche: str = Form(...)):
+    if not nama.strip() or not niche.strip():
+        return RedirectResponse("/project", status_code=303)
+    c = con()
+    pid = c.execute("INSERT INTO projects(nama,niche,pilar,created_at) VALUES (?,?,?,?)",
+                    (nama.strip(), niche.strip(), "[]", db.sekarang())).lastrowid
+    c.commit()
+    db.aktivitas(c, f"Project baru '{nama.strip()}'", "Bi")
+    c.close()
+    return RedirectResponse(f"/project/{pid}", status_code=303)
+
+
+@app.get("/project/{pid}", response_class=HTMLResponse)
+def project_detail(request: Request, pid: int, tersimpan: int = 0):
+    c = con()
+    p = c.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
+    if not p:
         c.close()
-        return HTMLResponse("Episode tidak ditemukan", status_code=404)
+        return HTMLResponse("Project tidak ditemukan", status_code=404)
     data = ctx(
-        c, e=e,
-        shots=c.execute("SELECT * FROM shots WHERE episode_id=? ORDER BY urutan", (eid,)).fetchall(),
-        gates=c.execute("SELECT * FROM gates WHERE episode_id=? ORDER BY created_at", (eid,)).fetchall(),
-        qc=c.execute("SELECT * FROM qc_runs WHERE episode_id=? ORDER BY created_at DESC", (eid,)).fetchall(),
-        musik=c.execute("SELECT * FROM library WHERE id=?", (e["musik_id"],)).fetchone() if e["musik_id"] else None,
-        aktivitas=c.execute("SELECT * FROM activity WHERE episode_id=? ORDER BY created_at DESC LIMIT 20", (eid,)).fetchall(),
+        c, p=p, tersimpan=tersimpan, platform_dipilih=db.js(p["platform"], []), pilar=db.js(p["pilar"], []),
+        tokoh=c.execute("SELECT * FROM tokoh ORDER BY nama").fetchall(),
+        suara=c.execute("SELECT * FROM suara ORDER BY nama").fetchall(),
+        videos=c.execute("SELECT * FROM videos WHERE project_id=? ORDER BY updated_at DESC", (pid,)).fetchall(),
+        kesiapan=_kesiapan(c, p), target_kata=db.target_kata(p["durasi_detik"]),
+        orientasi=alat.orientasi(db.js(p["platform"], [])), mode=db.setting(c, "mode_jalankan"),
     )
     c.close()
-    return tpl.TemplateResponse(request, "episode.html", data)
+    return tpl.TemplateResponse(request, "project.html", data)
 
 
+@app.post("/project/{pid}")
+async def project_simpan(request: Request, pid: int):
+    form = await request.form()
+    c = con()
+    p = c.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
+    if not p:
+        c.close()
+        return RedirectResponse("/project", status_code=303)
+    try:
+        durasi = max(10, min(1800, int(float(form.get("durasi_menit", 1)) * 60 + float(form.get("durasi_detik_sisa", 0)))))
+    except ValueError:
+        durasi = p["durasi_detik"]
+    pilar = [b.strip() for b in str(form.get("pilar", "")).splitlines() if b.strip()]
+    platform = _platform_form(form) or db.js(p["platform"], [])
+    def _pilih(kunci):  # field tidak dikirim = tidak diubah; dikirim kosong = dilepas
+        if kunci not in form:
+            return p[kunci]
+        return int(form[kunci]) if str(form[kunci]).isdigit() else None
+    tokoh_id, suara_id = _pilih("tokoh_id"), _pilih("suara_id")
+    c.execute("UPDATE projects SET nama=?, niche=?, pilar=?, gaya=?, bahasa=?, tokoh_id=?, suara_id=?, durasi_detik=?, "
+              "platform=?, caption=?, aktif=? WHERE id=?",
+              (str(form.get("nama") or p["nama"]).strip(), str(form.get("niche") or p["niche"]).strip(),
+               json.dumps(pilar, ensure_ascii=False), str(form.get("gaya", "")).strip() or None,
+               str(form.get("bahasa") or "id").strip(), tokoh_id, suara_id, durasi, json.dumps(platform),
+               1 if form.get("caption") else 0, 0 if form.get("arsip") else 1, pid))
+    c.commit()
+    db.aktivitas(c, f"Project '{p['nama']}' diubah (durasi {durasi} dtk, platform {', '.join(platform)})", "Bi")
+    c.close()
+    return RedirectResponse(f"/project/{pid}?tersimpan=1", status_code=303)
+
+
+# ---------- Video ----------
+@app.get("/video/{vid}", response_class=HTMLResponse)
+def video(request: Request, vid: int):
+    c = con()
+    v = c.execute("SELECT v.*, p.nama project, p.platform FROM videos v JOIN projects p ON p.id=v.project_id WHERE v.id=?", (vid,)).fetchone()
+    if not v:
+        c.close()
+        return HTMLResponse("Video tidak ditemukan", status_code=404)
+    seg = c.execute("SELECT * FROM segmen WHERE video_id=? ORDER BY urutan", (vid,)).fetchall()
+    data = ctx(
+        c, v=v, segmen=seg, kata=sum(len((s["teks"] or "").split()) for s in seg), target_kata=db.target_kata(v["durasi_detik"]),
+        ekspor=db.js(v["ekspor"], {}), publikasi=db.js(v["publikasi"], {}), master=db.js(v["master_path"], {}),
+        gates=c.execute("SELECT * FROM gates WHERE video_id=? ORDER BY created_at", (vid,)).fetchall(),
+        qc=c.execute("SELECT * FROM qc_runs WHERE video_id=? ORDER BY created_at DESC LIMIT 30", (vid,)).fetchall(),
+        aktivitas=c.execute("SELECT * FROM activity WHERE video_id=? ORDER BY created_at DESC LIMIT 20", (vid,)).fetchall(),
+        PLATFORM=db.PLATFORM,
+    )
+    c.close()
+    return tpl.TemplateResponse(request, "video.html", data)
+
+
+# ---------- Persetujuan ----------
 @app.get("/persetujuan", response_class=HTMLResponse)
 def persetujuan(request: Request):
     c = con()
     data = ctx(
         c, gerbang=gerbang_menunggu(c),
         riwayat=c.execute(
-            "SELECT g.*, e.judul FROM gates g JOIN episodes e ON e.id=g.episode_id "
+            "SELECT g.*, v.judul FROM gates g JOIN videos v ON v.id=g.video_id "
             "WHERE g.status!='menunggu' ORDER BY g.decided_at DESC LIMIT 20"
         ).fetchall(),
     )
@@ -291,11 +379,14 @@ def persetujuan(request: Request):
 @app.get("/persetujuan/{gid}", response_class=HTMLResponse)
 def persetujuan_detail(request: Request, gid: int):
     c = con()
-    g = c.execute("SELECT g.*, e.judul, e.logline, e.beat_sheet, e.skor_rubrik, e.animatic_path, e.final_path FROM gates g JOIN episodes e ON e.id=g.episode_id WHERE g.id=?", (gid,)).fetchone()
+    g = c.execute("SELECT g.*, v.judul, v.hook, v.topik, v.durasi_detik, v.ekspor, v.publikasi FROM gates g "
+                  "JOIN videos v ON v.id=g.video_id WHERE g.id=?", (gid,)).fetchone()
     if not g:
         c.close()
         return HTMLResponse("Gerbang tidak ditemukan", status_code=404)
-    data = ctx(c, g=g)
+    seg = c.execute("SELECT * FROM segmen WHERE video_id=? ORDER BY urutan", (g["video_id"],)).fetchall()
+    data = ctx(c, g=g, segmen=seg, kata=sum(len((s["teks"] or "").split()) for s in seg),
+               target_kata=db.target_kata(g["durasi_detik"]), ekspor=db.js(g["ekspor"], {}), PLATFORM=db.PLATFORM)
     c.close()
     return tpl.TemplateResponse(request, "gerbang.html", data)
 
@@ -313,53 +404,113 @@ def putuskan(request: Request, gid: int, aksi: str, catatan: str = Form("")):
         return HTMLResponse('<div class="flash bad">Gerbang ini sudah diputuskan.</div>')
     status = "disetujui" if aksi == "setujui" else "ditolak"
     c.execute("UPDATE gates SET status=?, catatan=?, decided_at=? WHERE id=?", (status, catatan.strip() or None, db.sekarang(), gid))
-    sisa = c.execute("SELECT COUNT(*) FROM gates WHERE episode_id=? AND status='menunggu'", (g["episode_id"],)).fetchone()[0]
-    c.execute("UPDATE episodes SET status=?, updated_at=? WHERE id=?", ("menunggu" if sisa else "berjalan", db.sekarang(), g["episode_id"]))
+    sisa = c.execute("SELECT COUNT(*) FROM gates WHERE video_id=? AND status='menunggu'", (g["video_id"],)).fetchone()[0]
+    c.execute("UPDATE videos SET status=?, updated_at=? WHERE id=?", ("menunggu" if sisa else "berjalan", db.sekarang(), g["video_id"]))
     c.commit()
-    db.aktivitas(c, f"{g['gate']} {status}" + (f": {catatan.strip()}" if catatan.strip() else ""), "Bi", g["episode_id"])
+    db.aktivitas(c, f"{g['gate']} {status}" + (f": {catatan.strip()}" if catatan.strip() else ""), "Bi", g["video_id"])
     c.close()
     kelas = "ok" if status == "disetujui" else "warn"
-    lanjut = perintah("lanjut", g["episode_id"])
+    lanjut = perintah("lanjut", g["video_id"])
     return HTMLResponse(
         f'<div class="flash {kelas}">{g["gate"]} {status}. Jalankan <code>{lanjut}</code> di Claude Code supaya agen melanjutkan.</div>'
     )
 
 
-@app.get("/pustaka", response_class=HTMLResponse)
-def pustaka(request: Request, kategori: str = "karakter"):
-    if kategori not in db.KATEGORI_PUSTAKA:
-        kategori = "karakter"
+# ---------- Tokoh & suara (orang asli: wajib izin) ----------
+GAMBAR = {".png", ".jpg", ".jpeg", ".webp"}
+VIDEO = {".mp4", ".mov", ".webm", ".mkv"}
+AUDIO = {".wav", ".mp3", ".flac", ".m4a", ".ogg"}
+
+
+async def _simpan_unggahan(f, folder: Path, nama: str, boleh: set):
+    if not hasattr(f, "filename") or not f.filename:
+        return None
+    ext = Path(f.filename).suffix.lower()
+    if ext not in boleh:
+        return None
+    folder.mkdir(parents=True, exist_ok=True)
+    tujuan = folder / f"{nama}{ext}"
+    tujuan.write_bytes(await f.read())
+    return str(tujuan)
+
+
+@app.get("/tokoh", response_class=HTMLResponse)
+def tokoh(request: Request):
     c = con()
-    data = ctx(
-        c, kategori=kategori, kategori_list=db.KATEGORI_PUSTAKA,
-        items=c.execute("SELECT * FROM library WHERE kategori=? ORDER BY nama", (kategori,)).fetchall(),
-    )
+    data = ctx(c, tokoh=c.execute("SELECT * FROM tokoh ORDER BY id").fetchall())
     c.close()
-    return tpl.TemplateResponse(request, "pustaka.html", data)
+    return tpl.TemplateResponse(request, "tokoh.html", data)
 
 
-@app.post("/pustaka")
-def pustaka_tambah(kategori: str = Form(...), nama: str = Form(...), lisensi: str = Form(""), catatan: str = Form("")):
-    if kategori not in db.KATEGORI_PUSTAKA or not nama.strip():
-        return RedirectResponse("/pustaka", status_code=303)
+@app.post("/tokoh")
+async def tokoh_simpan(request: Request):
+    form = await request.form()
     c = con()
-    c.execute(
-        "INSERT INTO library(kategori,nama,data,lisensi,created_at) VALUES (?,?,?,?,?)",
-        (kategori, nama.strip(), json.dumps({"deskripsi": catatan.strip()}), lisensi.strip(), db.sekarang()),
-    )
+    tid = str(form.get("id", ""))
+    nama = str(form.get("nama", "")).strip()
+    if tid.isdigit():
+        t = c.execute("SELECT * FROM tokoh WHERE id=?", (int(tid),)).fetchone()
+    else:
+        if not nama:
+            c.close()
+            return RedirectResponse("/tokoh", status_code=303)
+        t = c.execute("SELECT * FROM tokoh WHERE id=?", (c.execute("INSERT INTO tokoh(nama,created_at) VALUES (?,?)", (nama, db.sekarang())).lastrowid,)).fetchone()
+    folder = config.DATA_DIR / "tokoh" / str(t["id"])
+    foto = await _simpan_unggahan(form.get("foto"), folder, "foto", GAMBAR) or t["foto"]
+    vref = await _simpan_unggahan(form.get("video_ref"), folder, "video_ref", VIDEO) or t["video_ref"]
+    izin = 1 if form.get("izin") else 0
+    c.execute("UPDATE tokoh SET nama=?, deskripsi=?, foto=?, video_ref=?, izin=?, catatan_izin=? WHERE id=?",
+              (nama or t["nama"], str(form.get("deskripsi", "")).strip() or None, foto, vref, izin,
+               str(form.get("catatan_izin", "")).strip() or None, t["id"]))
     c.commit()
-    db.aktivitas(c, f"Pustaka {kategori}: tambah '{nama.strip()}'", "Bi")
+    db.aktivitas(c, f"Tokoh '{nama or t['nama']}' disimpan (izin {'ya' if izin else 'belum'})", "Bi")
     c.close()
-    return RedirectResponse(f"/pustaka?kategori={kategori}", status_code=303)
+    return RedirectResponse("/tokoh", status_code=303)
 
 
+@app.get("/suara", response_class=HTMLResponse)
+def suara(request: Request):
+    c = con()
+    data = ctx(c, suara=c.execute("SELECT * FROM suara ORDER BY id").fetchall())
+    c.close()
+    return tpl.TemplateResponse(request, "suara.html", data)
+
+
+@app.post("/suara")
+async def suara_simpan(request: Request):
+    form = await request.form()
+    c = con()
+    sid = str(form.get("id", ""))
+    nama = str(form.get("nama", "")).strip()
+    if sid.isdigit():
+        s = c.execute("SELECT * FROM suara WHERE id=?", (int(sid),)).fetchone()
+    else:
+        if not nama:
+            c.close()
+            return RedirectResponse("/suara", status_code=303)
+        s = c.execute("SELECT * FROM suara WHERE id=?", (c.execute("INSERT INTO suara(nama,created_at) VALUES (?,?)", (nama, db.sekarang())).lastrowid,)).fetchone()
+    sampel = await _simpan_unggahan(form.get("sampel"), config.DATA_DIR / "suara" / str(s["id"]), "sampel", AUDIO) or s["sampel"]
+    try:
+        seed, cfg = int(form.get("seed") or s["seed"] or 42), float(form.get("cfg") or s["cfg"] or 2.0)
+    except ValueError:
+        seed, cfg = s["seed"], s["cfg"]
+    izin = 1 if form.get("izin") else 0
+    c.execute("UPDATE suara SET nama=?, sampel=?, transkrip=?, izin=?, seed=?, cfg=? WHERE id=?",
+              (nama or s["nama"], sampel, str(form.get("transkrip", "")).strip() or None, izin, seed, max(1.0, min(3.0, cfg)), s["id"]))
+    c.commit()
+    db.aktivitas(c, f"Suara '{nama or s['nama']}' disimpan (izin {'ya' if izin else 'belum'})", "Bi")
+    c.close()
+    return RedirectResponse("/suara", status_code=303)
+
+
+# ---------- Log cacat ----------
 @app.get("/cacat", response_class=HTMLResponse)
 def cacat(request: Request):
     c = con()
     data = ctx(
         c,
         per_jenis=c.execute("SELECT jenis, COUNT(*) n FROM defects GROUP BY jenis ORDER BY n DESC").fetchall(),
-        semua=c.execute("SELECT d.*, e.judul FROM defects d LEFT JOIN episodes e ON e.id=d.episode_id ORDER BY d.created_at DESC").fetchall(),
+        semua=c.execute("SELECT d.*, v.judul FROM defects d LEFT JOIN videos v ON v.id=d.video_id ORDER BY d.created_at DESC").fetchall(),
         tren=c.execute("SELECT substr(created_at,1,10) hari, COUNT(*) n FROM defects GROUP BY hari ORDER BY hari DESC LIMIT 14").fetchall(),
         jenis_cacat=db.JENIS_CACAT,
     )
@@ -403,40 +554,6 @@ def gpu_aksi(request: Request, aksi: str, konfirmasi: str = Form("")):
     return HTMLResponse(f'<div class="flash ok">{pesan} Muat ulang halaman untuk melihat status.</div>')
 
 
-LORA_DIR = config.DATA_DIR / "lora_dataset"
-
-
-@app.get("/lora", response_class=HTMLResponse)
-def lora(request: Request):
-    c = con()
-    LORA_DIR.mkdir(parents=True, exist_ok=True)
-    data_set = [{"nama": d.name, "n": len([f for f in d.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")])}
-                for d in sorted(LORA_DIR.iterdir()) if d.is_dir()]
-    data = ctx(c, data_set=data_set, karakter=c.execute("SELECT * FROM library WHERE kategori='karakter' ORDER BY nama").fetchall(),
-               folder=str(LORA_DIR))
-    c.close()
-    return tpl.TemplateResponse(request, "lora.html", data)
-
-
-@app.post("/lora")
-async def lora_unggah(request: Request):
-    form = await request.form()
-    nama = re.sub(r"[^a-z0-9_]", "", str(form.get("nama", "")).lower())
-    if not nama:
-        return RedirectResponse("/lora", status_code=303)
-    folder = LORA_DIR / nama
-    folder.mkdir(parents=True, exist_ok=True)
-    n = 0
-    for f in form.getlist("gambar"):
-        if hasattr(f, "filename") and Path(f.filename).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
-            (folder / Path(f.filename).name).write_bytes(await f.read())
-            n += 1
-    c = con()
-    db.aktivitas(c, f"Dataset LoRA '{nama}': +{n} gambar", "Bi")
-    c.close()
-    return RedirectResponse("/lora", status_code=303)
-
-
 @app.get("/agen", response_class=HTMLResponse)
 def agen(request: Request):
     c = con()
@@ -467,7 +584,7 @@ async def pengaturan_simpan(request: Request):
     angka = {"harga_per_jam", "kurs_usd", "batas_harian_usd", "batas_bulanan_usd", "auto_stop_menit"}
     angka |= {"maks_jam_sesi"}
     for k in ("gpu_default", "harga_per_jam", "kurs_usd", "batas_harian_usd", "batas_bulanan_usd", "auto_stop_menit",
-              "mode_jalankan", "folder_episode", "runpod_cloud", "runpod_volume_id", "runpod_data_center", "maks_jam_sesi"):
+              "mode_jalankan", "folder_video", "runpod_cloud", "runpod_volume_id", "runpod_data_center", "maks_jam_sesi"):
         if k in form:
             v = str(form[k]).strip()
             if k in angka:

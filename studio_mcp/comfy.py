@@ -50,6 +50,66 @@ def isi(wf: dict, params: dict) -> dict:
     return jalan(copy.deepcopy(wf))
 
 
+# ---------------- Wan2.2-S2V: foto + suara -> video bicara ----------------
+NEG_S2V = ("static, frozen face, blurry, low quality, jpeg artifacts, deformed face, extra fingers, bad hands, "
+           "distorted mouth, crooked teeth, subtitles, text, watermark, cartoon, painting")
+CHUNK_S2V = 77  # frame per potongan (16 fps, ~4,8 detik), sama dengan template resmi ComfyUI
+
+
+def bangun_s2v(p: dict) -> dict:
+    """Workflow API Wan2.2-S2V 14B (mengikuti template resmi video_wan2_2_14B_s2v ComfyUI).
+
+    Potongan pertama WanSoundImageToVideo, sisanya WanSoundImageToVideoExtend berantai (audio otomatis
+    digeser sesuai panjang latent). Mode cepat: LoRA lightx2v 4 langkah, cfg 1 (dipakai template resmi).
+    p: foto, audio, prompt, lebar, tinggi, frames, seed, awalan, [cepat=True], [negative]
+    """
+    cepat = p.get("cepat", True)
+    n = max(1, -(-int(p["frames"]) // CHUNK_S2V))
+    steps, cfg = (4, 1.0) if cepat else (20, 6.0)
+    g = {
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.2_s2v_14B_fp8_scaled.safetensors", "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "wan_2.1_vae.safetensors"}},
+        "aenc": {"class_type": "AudioEncoderLoader", "inputs": {"audio_encoder_name": "wav2vec2_large_english_fp16.safetensors"}},
+        "audio": {"class_type": "LoadAudio", "inputs": {"audio": p["audio"]}},
+        "aout": {"class_type": "AudioEncoderEncode", "inputs": {"audio_encoder": ["aenc", 0], "audio": ["audio", 0]}},
+        "foto": {"class_type": "LoadImage", "inputs": {"image": p["foto"]}},
+        "pos": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": p["prompt"]}},
+        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": p.get("negative") or NEG_S2V}},
+    }
+    model = ["unet", 0]
+    if cepat:
+        g["lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model, "lora_name": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors", "strength_model": 1.0}}
+        model = ["lora", 0]
+    g["shift"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": model, "shift": 8.0}}
+
+    def sampler(nama, cond, latent):
+        g[nama] = {"class_type": "KSampler", "inputs": {"model": ["shift", 0], "seed": int(p["seed"]), "steps": steps, "cfg": cfg,
+                                                       "sampler_name": "uni_pc", "scheduler": "simple", "positive": [cond, 0],
+                                                       "negative": [cond, 1], "latent_image": [cond, 2], "denoise": 1.0}}
+        return [nama, 0]
+
+    g["s2v1"] = {"class_type": "WanSoundImageToVideo", "inputs": {
+        "positive": ["pos", 0], "negative": ["neg", 0], "vae": ["vae", 0], "width": int(p["lebar"]), "height": int(p["tinggi"]),
+        "length": CHUNK_S2V, "batch_size": 1, "audio_encoder_output": ["aout", 0], "ref_image": ["foto", 0]}}
+    acc = sampler("ks1", "s2v1", None)
+    for i in range(2, n + 1):
+        g[f"s2v{i}"] = {"class_type": "WanSoundImageToVideoExtend", "inputs": {
+            "positive": ["pos", 0], "negative": ["neg", 0], "vae": ["vae", 0], "length": CHUNK_S2V,
+            "video_latent": acc, "audio_encoder_output": ["aout", 0], "ref_image": ["foto", 0]}}
+        baru = sampler(f"ks{i}", f"s2v{i}", None)
+        g[f"cat{i}"] = {"class_type": "LatentConcat", "inputs": {"samples1": acc, "samples2": baru, "dim": "t"}}
+        acc = [f"cat{i}", 0]
+    # trik template resmi: frame pertama digandakan sebelum decode lalu dibuang (frame awal tidak "gosong")
+    g["cut"] = {"class_type": "LatentCut", "inputs": {"samples": acc, "dim": "t", "index": 0, "amount": 1}}
+    g["dobel"] = {"class_type": "LatentConcat", "inputs": {"samples1": ["cut", 0], "samples2": acc, "dim": "t"}}
+    g["decode"] = {"class_type": "VAEDecode", "inputs": {"samples": ["dobel", 0], "vae": ["vae", 0]}}
+    g["buang"] = {"class_type": "ImageFromBatch", "inputs": {"image": ["decode", 0], "batch_index": 4, "length": 4096}}
+    g["video"] = {"class_type": "CreateVideo", "inputs": {"images": ["buang", 0], "fps": 16.0, "audio": ["audio", 0]}}
+    g["simpan"] = {"class_type": "SaveVideo", "inputs": {"video": ["video", 0], "filename_prefix": f"video/{p['awalan']}", "format": "auto", "codec": "auto"}}
+    return g
+
+
 class Comfy:
     def __init__(self, base: str):
         self.base = base.rstrip("/")

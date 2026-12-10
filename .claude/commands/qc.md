@@ -1,10 +1,6 @@
 ---
-description: Jalankan ulang QC gambar & video untuk satu episode
-argument-hint: <id episode>
+description: Jalankan ulang QC suara & wajah untuk satu video
+argument-hint: <id video>
 ---
 
-Untuk episode $ARGUMENTS:
-1. `mcp__studio__episode_get`.
-2. Kalau shot punya keyframe: pakai subagent `qc-gambar`.
-3. Kalau shot punya klip: pakai subagent `qc-video`.
-4. Laporkan hasil dan cacat yang dicatat. Jangan render ulang tanpa diminta.
+Untuk video $ARGUMENTS: jalankan subagent `qc-suara` lalu `qc-wajah`. Laporkan segmen yang gagal dan seed yang disarankan.

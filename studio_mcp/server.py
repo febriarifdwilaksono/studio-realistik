@@ -9,28 +9,28 @@ from . import alat
 mcp = MCPServer(
     "studio",
     instructions=(
-        "Peralatan kantor Studio Animasi AI. SQLite adalah sumber kebenaran: tulis semua keputusan, seed, "
-        "QC, dan biaya lewat tool ini. Di gerbang manusia (G1, G2, G5) panggil gate_request lalu BERHENTI. "
-        "Pod GPU hanya bisa dinyalakan setelah Bi memberi izin di dashboard."
+        "Peralatan Studio Video Realistik (talking head, tokoh orang asli, suara kloning). SQLite adalah sumber "
+        "kebenaran: tulis naskah, seed, QC, dan biaya lewat tool ini. Di gerbang manusia (G1 naskah, G4 video akhir) "
+        "panggil gate_request lalu BERHENTI. Pod GPU hanya bisa dinyalakan setelah Bi memberi izin di dashboard. "
+        "Suara dan wajah hanya boleh dibuat dari tokoh/suara yang sudah dicentang izinnya."
     ),
 )
 
 TOOLS = [
-    # episode
-    alat.episode_create, alat.episode_list, alat.episode_get, alat.episode_update, alat.shot_upsert, alat.shot_list, alat.asset_register,
-    # gerbang
-    alat.gate_request, alat.gate_status, alat.gate_auto,
-    # pustaka
-    alat.library_list, alat.library_get, alat.library_add,
-    # musik
-    alat.music_analyze, alat.music_trim,
-    # QC
-    alat.frames_extract, alat.qc_metrics, alat.identity_score, alat.qc_record,
-    # edit
-    alat.animatic_build, alat.ffmpeg_cut, alat.ffmpeg_concat, alat.audio_mix, alat.loop_check,
+    # project & video
+    alat.project_list, alat.project_get,
+    alat.video_create, alat.video_list, alat.video_get, alat.video_update,
+    alat.naskah_set, alat.segmen_list, alat.segmen_update, alat.asset_register,
+    # gerbang & QC
+    alat.gate_request, alat.gate_status, alat.gate_auto, alat.qc_record,
+    # produksi
+    alat.suara_buat, alat.suara_nilai, alat.narasi_gabung, alat.wajah_buat,
+    alat.frames_extract, alat.qc_metrics, alat.identity_score,
+    # edit & ekspor
+    alat.caption_buat, alat.master_rakit, alat.ekspor_platform,
     # GPU
     alat.pod_status, alat.pod_start, alat.pod_stop, alat.pod_create, alat.cost_summary,
-    # ComfyUI
+    # ComfyUI (tingkat rendah)
     alat.comfy_upload_image, alat.comfy_run, alat.comfy_wait, alat.comfy_download,
     # log
     alat.defect_add, alat.activity_add,

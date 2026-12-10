@@ -1,4 +1,4 @@
-"""Alat media lokal di CPU: FFmpeg, librosa, OpenCV, PySceneDetect, DINOv2.
+"""Alat media lokal di CPU: FFmpeg, librosa, OpenCV, DINOv2 (opsional).
 
 FFmpeg diambil dari PATH, kalau tidak ada dari paket imageio-ffmpeg (sudah membawa ffmpeg.exe untuk Windows).
 Semua fungsi mengembalikan dict biasa supaya mudah dibaca agen.
@@ -13,7 +13,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from studio import config, db
 
-LEBAR, TINGGI = 1080, 1920
+SR = 48000
 
 
 class GagalMedia(ToolError):
@@ -70,60 +70,6 @@ def video_contoh(tujuan, detik: float = 3.0, lebar: int = 432, tinggi: int = 768
     return {"file": str(p)}
 
 
-def lagu_contoh(tujuan, bpm: float = 90, detik: float = 24) -> dict:
-    """Klik metronom + nada (dibuat sendiri, bebas lisensi) untuk uji beat map."""
-    import numpy as np
-    import soundfile as sf
-    sr = 22050
-    t = np.arange(int(sr * detik)) / sr
-    y = 0.15 * np.sin(2 * math.pi * 220 * t)
-    jarak = 60.0 / bpm
-    for i, mulai in enumerate(np.arange(0, detik, jarak)):
-        a = int(mulai * sr)
-        n = int(0.05 * sr)
-        amp = 0.9 if i % 4 == 0 else 0.5
-        y[a:a + n] += amp * np.sin(2 * math.pi * 1000 * t[:n]) * np.exp(-t[:n] * 60)
-    p = _siapkan(tujuan)
-    sf.write(str(p), y.astype("float32"), sr)
-    return {"file": str(p), "bpm": bpm}
-
-
-# ---------------- musik ----------------
-def analisis_musik(path, bpm_perkiraan: float = 0) -> dict:
-    import librosa
-    import numpy as np
-    y, sr = librosa.load(str(_wajib_ada(path)), sr=22050, mono=True)
-    durasi = len(y) / sr
-    onset = librosa.onset.onset_strength(y=y, sr=sr)
-    kw = {"start_bpm": bpm_perkiraan} if bpm_perkiraan else {}
-    tempo, beats = librosa.beat.beat_track(onset_envelope=onset, sr=sr, **kw)
-    tempo = float(np.atleast_1d(tempo)[0])
-    waktu = librosa.frames_to_time(beats, sr=sr)
-    # downbeat: fase (0-3) dengan onset terkuat
-    fase = 0
-    if len(beats) >= 8:
-        kuat = [onset[beats[i::4]].mean() for i in range(4)]
-        fase = int(np.argmax(kuat))
-    downbeat = waktu[fase::4]
-    rms = librosa.feature.rms(y=y)[0]
-    t_rms = librosa.frames_to_time(np.arange(len(rms)), sr=sr)
-    puncak = sorted(np.argsort(rms)[-5:])
-    energi = [{"detik": round(float(t_rms[i]), 2), "rms": round(float(rms[i]), 4)} for i in puncak]
-    return {"bpm": round(tempo, 1), "durasi": round(durasi, 2),
-            "ketukan": [round(float(x), 3) for x in waktu],
-            "downbeat": [round(float(x), 3) for x in downbeat],
-            "energi": energi}
-
-
-def potong_musik(path, mulai: float, durasi: float, tujuan, fade: float = 0.5) -> dict:
-    p = _siapkan(tujuan)
-    akhir = max(0.0, durasi - fade)
-    jalankan_ffmpeg(["-ss", mulai, "-t", durasi, "-i", _wajib_ada(path),
-                     "-af", f"afade=t=in:st=0:d={fade},afade=t=out:st={akhir}:d={fade}", p])
-    return {"file": str(p), "durasi": durasi}
-
-
-# ---------------- QC ----------------
 def ambil_frame(video, jumlah: int = 6, tujuan: str = "") -> dict:
     import cv2
     v = _wajib_ada(video)
@@ -210,119 +156,176 @@ def skor_identitas(gambar, sheet) -> dict:
     return {"skor": round(skor, 4), "lulus": skor >= 0.6, "ambang": 0.6, "model": "facebook/dinov2-small"}
 
 
-def cek_loop(video) -> dict:
-    """Bandingkan frame pertama & terakhir: makin mirip, makin mulus saat diulang."""
-    import cv2
+# ---------------- suara ----------------
+def durasi_audio(path) -> float:
+    import soundfile as sf
+    return round(float(sf.info(str(_wajib_ada(path))).duration), 3)
+
+
+def suara_contoh(tujuan, detik: float = 3.0, nada: float = 140.0) -> dict:
+    """Audio mirip ucapan (nada naik turun + jeda) untuk mode mock. Bukan suara manusia."""
     import numpy as np
-    cap = cv2.VideoCapture(str(_wajib_ada(video)))
-    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    ok1, a = cap.read()
-    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, n - 1))
-    ok2, b = cap.read()
-    cap.release()
-    if not (ok1 and ok2):
-        raise GagalMedia("Tidak bisa membaca frame awal/akhir.")
-    a = cv2.resize(a, (180, 320)).astype("float32")
-    b = cv2.resize(b, (180, 320)).astype("float32")
-    selisih = float(np.abs(a - b).mean()) / 255
-    ha = cv2.calcHist([a.astype("uint8")], [0, 1, 2], None, [8, 8, 8], [0, 256] * 3)
-    hb = cv2.calcHist([b.astype("uint8")], [0, 1, 2], None, [8, 8, 8], [0, 256] * 3)
-    korelasi = float(cv2.compareHist(ha, hb, cv2.HISTCMP_CORREL))
-    return {"selisih": round(selisih, 4), "korelasi_warna": round(korelasi, 4), "lulus": selisih < 0.12 and korelasi > 0.8}
-
-
-# ---------------- edit ----------------
-def potong_video(video, mulai: float, durasi: float, tujuan) -> dict:
+    import soundfile as sf
     p = _siapkan(tujuan)
-    jalankan_ffmpeg(["-ss", mulai, "-i", _wajib_ada(video), "-t", durasi, "-an",
-                     "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", p])
-    return {"file": str(p), "durasi": durasi}
+    t = np.arange(int(SR * detik)) / SR
+    f0 = nada * (1 + 0.15 * np.sin(2 * math.pi * 0.7 * t))
+    gelombang = 0.3 * np.sin(2 * math.pi * np.cumsum(f0) / SR)
+    suku = (np.sin(2 * math.pi * 3.5 * t) > -0.3).astype("float32")  # ritme suku kata
+    sf.write(str(p), (gelombang * suku).astype("float32"), SR)
+    return {"file": str(p), "durasi": round(detik, 3)}
 
 
-def sambung(klip: list, tujuan, lut: str = "", grain: float = 0.0, fps: int = 30) -> dict:
+def _sidik_suara(path):
+    import librosa
+    import numpy as np
+    y, sr = librosa.load(str(_wajib_ada(path)), sr=16000, mono=True)
+    if len(y) < sr // 2:
+        raise GagalMedia(f"Audio terlalu pendek untuk dinilai: {path}")
+    m = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=20)
+    return np.concatenate([m.mean(axis=1), m.std(axis=1)])
+
+
+def kemiripan_suara(hasil, sampel_asli) -> dict:
+    """Skor kasar 0..1 (MFCC) suara hasil vs rekaman asli. Penyaring cepat, bukan pengenal pembicara.
+
+    Untuk penilaian akhir tetap dengarkan sendiri; G2 juga memakai telinga agen (cek salah ucap, robot)."""
+    import numpy as np
+    a, b = _sidik_suara(hasil), _sidik_suara(sampel_asli)
+    a, b = a - a.mean(), b - b.mean()
+    skor = float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
+    skor = round((skor + 1) / 2, 4)
+    return {"skor": skor, "ambang": 0.85, "lulus": skor >= 0.85, "metode": "mfcc (kasar)"}
+
+
+def gabung_audio(daftar: list, tujuan, jeda: float = 0.15) -> dict:
+    """Sambung audio per segmen jadi satu narasi (jeda pendek antar segmen), 48 kHz mono."""
+    import numpy as np
+    import soundfile as sf
+    import librosa
+    p = _siapkan(tujuan)
+    potong, titik, t = [], [], 0.0
+    sunyi = np.zeros(int(SR * jeda), dtype="float32")
+    for i, f in enumerate(daftar):
+        y, _ = librosa.load(str(_wajib_ada(f)), sr=SR, mono=True)
+        titik.append(round(t, 3))
+        potong.append(y.astype("float32"))
+        t += len(y) / SR
+        if i < len(daftar) - 1:
+            potong.append(sunyi)
+            t += jeda
+    sf.write(str(p), np.concatenate(potong) if potong else sunyi, SR)
+    return {"file": str(p), "durasi": round(t, 3), "mulai_segmen": titik}
+
+
+# ---------------- caption ----------------
+def timing_kata(segmen: list, jeda: float = 0.15) -> list:
+    """segmen = [{teks, detik}] -> [(mulai, selesai, kata)]. Waktu dibagi sebanding panjang huruf tiap kata."""
+    hasil, t = [], 0.0
+    for i, s in enumerate(segmen):
+        kata = s["teks"].split()
+        dur = float(s.get("detik") or 0)
+        bobot = [len(k) + 2 for k in kata]
+        total = sum(bobot) or 1
+        mulai = t
+        for k, b in zip(kata, bobot):
+            d = dur * b / total
+            hasil.append((round(mulai, 3), round(mulai + d, 3), k))
+            mulai += d
+        t += dur + (jeda if i < len(segmen) - 1 else 0)
+    return hasil
+
+
+def _jam(d: float, ass=False) -> str:
+    j, s = divmod(d, 3600)
+    m, s = divmod(s, 60)
+    if ass:
+        return f"{int(j)}:{int(m):02d}:{s:05.2f}"
+    return f"{int(j):02d}:{int(m):02d}:{int(s):02d},{int(round((s % 1) * 1000)) % 1000:03d}"
+
+
+def _kelompok(kata: list, per: int):
+    for i in range(0, len(kata), per):
+        g = kata[i:i + per]
+        yield g[0][0], g[-1][1], g
+
+
+def tulis_srt(kata: list, tujuan, per_baris: int = 7) -> str:
+    p = _siapkan(tujuan)
+    baris = [f"{i}\n{_jam(a)} --> {_jam(b)}\n{' '.join(k[2] for k in g)}\n"
+             for i, (a, b, g) in enumerate(_kelompok(kata, per_baris), 1)]
+    p.write_text("\n".join(baris), encoding="utf-8")
+    return str(p)
+
+
+def tulis_ass(kata: list, tujuan, w: int, h: int, per_baris: int = 3) -> str:
+    """Caption gaya short: 3 kata sekali muncul, kata yang sedang diucapkan disorot kuning."""
+    p = _siapkan(tujuan)
+    vertikal = h > w
+    ukuran = int(h * (0.045 if vertikal else 0.06))
+    margin = int(h * (0.28 if vertikal else 0.08))
+    kepala = (
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\nWrapStyle: 0\n\n"
+        "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
+        "MarginL, MarginR, MarginV, Encoding\n"
+        "Style: Utama,Arial,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,%d,2,2,60,60,%d,1\n\n"
+        "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    ) % (w, h, ukuran, max(3, ukuran // 12), margin)
+    baris = []
+    for _, _, g in _kelompok(kata, per_baris):
+        for j, (a, b, _k) in enumerate(g):
+            teks = " ".join(("{\\c&H00E5FF&}" + x[2].upper() + "{\\c&HFFFFFF&}") if j == n else x[2].upper() for n, x in enumerate(g))
+            baris.append(f"Dialogue: 0,{_jam(a, True)},{_jam(b, True)},Utama,,0,0,0,,{teks}")
+    p.write_text(kepala + "\n".join(baris) + "\n", encoding="utf-8")
+    return str(p)
+
+
+# ---------------- rakit & ekspor ----------------
+def _jalur_filter(path) -> str:
+    return "'" + Path(path).resolve().as_posix().replace(":", "\\:") + "'"
+
+
+def rakit_master(klip: list, audio, tujuan, w: int, h: int, fps: int = 30, lufs: float = -14.0, jeda: float = 0.15) -> dict:
+    """klip = [{file, bingkai}] berurutan. Bingkai 'dekat' = punch-in 115% (menutupi sambungan antar klip).
+
+    Suara diambil dari narasi utuh (audio), bukan dari klip, supaya tidak ada suara dobel atau terpotong."""
     if not klip:
-        raise GagalMedia("Daftar klip kosong.")
+        raise GagalMedia("Belum ada klip wajah.")
     p = _siapkan(tujuan)
-    args = []
-    for k in klip:
-        args += ["-i", _wajib_ada(k)]
-    norm = "".join(f"[{i}:v]scale={LEBAR}:{TINGGI}:force_original_aspect_ratio=increase,crop={LEBAR}:{TINGGI},fps={fps},setsar=1,format=yuv420p[v{i}];" for i in range(len(klip)))
-    rantai = f"{''.join(f'[v{i}]' for i in range(len(klip)))}concat=n={len(klip)}:v=1:a=0"
-    if lut:
-        rantai += f",lut3d=file='{Path(_wajib_ada(lut)).as_posix().replace(':', chr(92) + ':')}'"
-    if grain > 0:
-        rantai += f",noise=alls={int(grain)}:allf=t"
-    jalankan_ffmpeg([*args, "-filter_complex", norm + rantai + "[out]", "-map", "[out]",
-                     "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", p])
+    args, rantai = [], []
+    for i, k in enumerate(klip):
+        args += ["-i", _wajib_ada(k["file"])]
+        zoom = 1.15 if k.get("bingkai") == "dekat" else 1.0
+        sw, sh = int(w * zoom) // 2 * 2, int(h * zoom) // 2 * 2
+        rantai.append(f"[{i}:v]scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos,"
+                      f"crop={w}:{h}:(iw-{w})/2:(ih-{h})/3,fps={fps},setsar=1,format=yuv420p[v{i}]")
+        if k.get("detik"):
+            rantai[-1] = rantai[-1].replace(f"[v{i}]", f",tpad=stop_mode=clone:stop_duration={float(k['detik']) + jeda:.3f},trim=duration={float(k['detik']) + jeda:.3f}[v{i}]")
+    n = len(klip)
+    args += ["-i", _wajib_ada(audio)]
+    fc = ";".join(rantai) + ";" + "".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[vout]"
+    jalankan_ffmpeg([*args, "-filter_complex", fc, "-map", "[vout]", "-map", f"{n}:a",
+                     "-af", f"loudnorm=I={lufs}:TP=-1.0:LRA=11", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", p])
     return {"file": str(p), **info_video(p)}
 
 
-def campur_audio(video, musik, tujuan, lufs: float = -14.0) -> dict:
+def ekspor(master, tujuan, w: int, h: int, ass: str = "", maks_detik: float = 0) -> dict:
+    """Ubah master ke ukuran platform dan bakar caption. Kalau caption gagal dibakar, video tetap dibuat."""
     p = _siapkan(tujuan)
-    jalankan_ffmpeg(["-i", _wajib_ada(video), "-i", _wajib_ada(musik), "-map", "0:v", "-map", "1:a",
-                     "-af", f"loudnorm=I={lufs}:TP=-1.0:LRA=11", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                     "-ar", "48000", "-shortest", p])
-    return {"file": str(p), "lufs_target": lufs}
-
-
-def _kartu_shot(teks: str, tujuan: Path, lebar=540, tinggi=960) -> Path:
-    import cv2
-    import numpy as np
-    img = np.full((tinggi, lebar, 3), (40, 34, 30), dtype="uint8")
-    y = 120
-    for baris in teks.split("\n"):
-        kata, buf = baris.split(), ""
-        for k in kata:
-            if len(buf) + len(k) > 26:
-                cv2.putText(img, buf, (30, y), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (230, 230, 230), 2, cv2.LINE_AA)
-                y, buf = y + 42, ""
-            buf += k + " "
-        cv2.putText(img, buf, (30, y), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (230, 230, 230), 2, cv2.LINE_AA)
-        y += 60
-    cv2.imwrite(str(tujuan), img)
-    return tujuan
-
-
-def bangun_animatic(episode_id: int, musik: str = "") -> dict:
-    """Gambar kasar per shot (keyframe awal kalau ada, kalau tidak kartu teks) + lagu, resolusi rendah."""
-    from .alat import folder_episode, _con
-    c = _con()
-    e = c.execute("SELECT * FROM episodes WHERE id=?", (episode_id,)).fetchone()
-    shots = c.execute("SELECT * FROM shots WHERE episode_id=? ORDER BY urutan", (episode_id,)).fetchall()
-    c.close()
-    if not e or not shots:
-        raise GagalMedia("Episode belum punya shot list.")
-    folder = folder_episode(episode_id) / "animatic"
-    folder.mkdir(parents=True, exist_ok=True)
-    klip = []
-    for s in shots:
-        gambar = s["keyframe_awal"]
-        if not gambar or not Path(gambar).exists():
-            gambar = str(_kartu_shot(f"Shot {s['urutan']} ({s['durasi_detik']} dtk)\n{s['jenis'] or ''}\n{s['blocking'] or ''}\n{s['pose_awal'] or ''} -> {s['pose_akhir'] or ''}",
-                                     folder / f"kartu_{s['urutan']:02d}.png"))
-        out = folder / f"shot_{s['urutan']:02d}.mp4"
-        dur = float(s["durasi_detik"] or 2)
-        jalankan_ffmpeg(["-loop", "1", "-i", gambar, "-t", dur,
-                         "-vf", "scale=540:960:force_original_aspect_ratio=increase,crop=540:960,fps=30,format=yuv420p",
-                         "-c:v", "libx264", "-preset", "ultrafast", out])
-        klip.append(out)
-    daftar = folder / "daftar.txt"
-    daftar.write_text("".join(f"file '{k.as_posix()}'\n" for k in klip), encoding="utf-8")
-    tanpa_suara = folder / "animatic_bisu.mp4"
-    jalankan_ffmpeg(["-f", "concat", "-safe", "0", "-i", daftar, "-c", "copy", tanpa_suara])
-    hasil = folder_episode(episode_id) / "animatic.mp4"
-    if not musik and e["musik_id"]:
-        c = _con()
-        m = c.execute("SELECT file FROM library WHERE id=?", (e["musik_id"],)).fetchone()
-        c.close()
-        musik = (m["file"] if m and m["file"] else "") or ""
-    if musik and Path(musik).exists():
-        jalankan_ffmpeg(["-i", tanpa_suara, "-i", musik, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                         "-c:a", "aac", "-shortest", hasil])
-    else:
-        shutil.copy(tanpa_suara, hasil)
-    c = _con()
-    c.execute("UPDATE episodes SET animatic_path=?, updated_at=? WHERE id=?", (str(hasil), db.sekarang(), episode_id))
-    c.commit()
-    c.close()
-    return {"file": str(hasil), "shot": len(klip), "dengan_musik": bool(musik and Path(musik).exists()), **info_video(hasil)}
+    durasi = info_video(master)["durasi"]
+    if maks_detik and durasi > maks_detik:
+        raise GagalMedia(f"Durasi {durasi:.0f} dtk melebihi batas platform {maks_detik:.0f} dtk. Perpendek naskah atau pilih platform lain.")
+    dasar = f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}:(iw-{w})/2:(ih-{h})/3,setsar=1"
+    umum = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30",
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", p]
+    terbakar = False
+    if ass and Path(ass).exists():
+        try:
+            jalankan_ffmpeg(["-i", _wajib_ada(master), "-vf", f"{dasar},ass={_jalur_filter(ass)}", *umum])
+            terbakar = True
+        except GagalMedia:
+            terbakar = False
+    if not terbakar:
+        jalankan_ffmpeg(["-i", _wajib_ada(master), "-vf", dasar, *umum])
+    return {"file": str(p), "caption_terbakar": terbakar, **info_video(p)}

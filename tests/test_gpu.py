@@ -73,7 +73,10 @@ def test_placeholder_angka_tetap_angka():
         comfy.isi(wf, {"seed": 1})
 
 
-@pytest.mark.parametrize("nama", sorted(alat.TEMPLATE_COMFY))
+TEMPLATE_JSON = sorted(alat.TEMPLATE_COMFY - {"wan22_s2v"})  # wan22_s2v dibangun kode (jumlah potongan ikut durasi)
+
+
+@pytest.mark.parametrize("nama", TEMPLATE_JSON)
 def test_template_valid(nama):
     wf = comfy.muat_template(nama)
     node = {k: v for k, v in wf.items() if not k.startswith("_")}
@@ -81,19 +84,25 @@ def test_template_valid(nama):
         assert "class_type" in v
         for x in v["inputs"].values():
             if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str):
-                assert x[0] in node, (nama, k, x)  # semua sambungan menunjuk node yang ada
-    if nama.startswith("wan22"):
-        assert comfy.placeholder(wf) >= {"frames", "start_image", "end_image", "seed", "prompt"}
+                assert x[0] in node, (nama, k, x)
+    if nama == "voxcpm_clone":
+        assert comfy.placeholder(wf) >= {"teks", "sampel", "transkrip", "seed"}
 
 
-def test_model_di_template_ada_di_setup_volume():
+def _model(wf):
+    for v in wf.values():
+        if isinstance(v, dict):
+            for kunci in ("unet_name", "clip_name", "vae_name", "audio_encoder_name", "lora_name"):
+                if kunci in v.get("inputs", {}):
+                    yield v["inputs"][kunci]
+
+
+def test_model_di_workflow_ada_di_setup_volume():
     daftar = {l.split()[-1].rsplit("/", 1)[-1] for l in (ROOT / "scripts/models.txt").read_text().splitlines() if l and not l.startswith("#")}
-    for nama in alat.TEMPLATE_COMFY:
-        s = json.dumps(comfy.muat_template(nama))
-        for kunci in ("unet_name", "clip_name", "vae_name", "model_name"):
-            for v in comfy.json.loads(s).values():
-                if isinstance(v, dict) and kunci in v.get("inputs", {}):
-                    assert v["inputs"][kunci] in daftar, (nama, v["inputs"][kunci])
+    s2v = comfy.bangun_s2v({"foto": "a", "audio": "b", "prompt": "c", "lebar": 480, "tinggi": 832, "frames": 81, "seed": 1, "awalan": "x"})
+    for wf in [s2v, comfy.muat_template("upscale_esrgan")]:
+        for m in _model(wf):
+            assert m in daftar, m
 
 
 def test_penjaga_pod_bisa_dimuat():

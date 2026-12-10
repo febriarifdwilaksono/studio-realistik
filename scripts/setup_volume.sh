@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Jalankan SEKALI di terminal Jupyter pod (port 8888) dengan network volume terpasang di /workspace.
-# Mengunduh model gratis (Hugging Face), memasang node RIFE, dan penjaga idle (auto-stop).
+# Mengunduh model gratis (Hugging Face), memasang node suara VoxCPM, dan penjaga idle (auto-stop).
 #   bash setup_volume.sh          -> unduh semua
 #   bash setup_volume.sh --cek    -> hanya cek URL masih ada (tanpa unduh)
 set -euo pipefail
@@ -24,10 +24,10 @@ done < "$DIR/models.txt"
 [ $gagal = 1 ] && { echo "Ada model yang hilang dari Hugging Face. Perbarui scripts/models.txt."; exit 1; }
 [ "$CEK" = "--cek" ] && exit 0
 
-# Node RIFE (ComfyUI-Frame-Interpolation, MIT). Model RIFE diunduh otomatis oleh node saat dipakai.
-if [ ! -d "$COMFY/custom_nodes/ComfyUI-Frame-Interpolation" ]; then
-  git clone --depth 1 https://github.com/Fannovel16/ComfyUI-Frame-Interpolation "$COMFY/custom_nodes/ComfyUI-Frame-Interpolation"
-  (cd "$COMFY/custom_nodes/ComfyUI-Frame-Interpolation" && python install.py)
+# Node suara VoxCPM (wildminder/ComfyUI-VoxCPM, Apache-2.0). Bobot VoxCPM2 diunduh node saat pertama dipakai.
+if [ ! -d "$COMFY/custom_nodes/ComfyUI-VoxCPM" ]; then
+  git clone --depth 1 https://github.com/wildminder/ComfyUI-VoxCPM "$COMFY/custom_nodes/ComfyUI-VoxCPM"
+  pip install -r "$COMFY/custom_nodes/ComfyUI-VoxCPM/requirements.txt"
 fi
 
 # Penjaga idle: ikut termuat setiap ComfyUI menyala, mematikan pod sendiri saat menganggur.

@@ -1,4 +1,4 @@
-"""Penjaga idle Studio Animasi (custom node ComfyUI tanpa node).
+"""Penjaga idle Studio Video Realistik (custom node ComfyUI tanpa node).
 
 Termuat setiap ComfyUI menyala (dari network volume). Kalau antrean ComfyUI kosong selama N menit
 (/workspace/studio_idle_menit.txt, bawaan 15), pod dimatikan dengan runpodctl yang sudah ada di pod.

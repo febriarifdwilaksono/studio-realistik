@@ -12,8 +12,8 @@
 </section>
 <section class="kartu">
   <h2>Riwayat</h2>
-  <div class="gulir"><table><thead><tr><th>Waktu</th><th>Episode</th><th>Gerbang</th><th>Hasil</th><th>Catatan</th></tr></thead><tbody>
-  {% for g in riwayat %}<tr><td>{{ g.decided_at|waktu }}</td><td><a href="/episode/{{ g.episode_id }}">{{ g.judul }}</a></td><td>{{ g.gate }} {{ GERBANG[g.gate][0] }}</td><td class="status-{{ g.status }}">{{ g.status }}</td><td>{{ g.catatan or '' }}</td></tr>{% endfor %}
+  <div class="gulir"><table><thead><tr><th>Waktu</th><th>Video</th><th>Gerbang</th><th>Hasil</th><th>Catatan</th></tr></thead><tbody>
+  {% for g in riwayat %}<tr><td>{{ g.decided_at|waktu }}</td><td><a href="/video/{{ g.video_id }}">{{ g.judul }}</a></td><td>{{ g.gate }} {{ GERBANG[g.gate][0] }}</td><td class="status-{{ g.status }}">{{ g.status }}</td><td>{{ g.catatan or '' }}</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
 {% endblock %}

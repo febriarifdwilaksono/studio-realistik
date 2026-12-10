@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Studio Animasi AI
+title Studio Video Realistik
 cd /d "%~dp0"
 
 where uv >nul 2>nul
