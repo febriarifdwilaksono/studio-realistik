@@ -135,3 +135,13 @@ def test_defect_jenis_talking_head():
     assert alat.defect_add("bibir tidak sinkron", "telat 3 frame")["id"]
     with pytest.raises(alat.Tolak):
         alat.defect_add("jari", "x")
+
+
+def test_database_animasi_lama_disisihkan(tmp_path):
+    import sqlite3
+    f = tmp_path / "studio.db"
+    c = sqlite3.connect(f); c.execute("CREATE TABLE episodes (id INTEGER)"); c.execute("CREATE TABLE activity (episode_id INTEGER)"); c.commit(); c.close()
+    c = db.connect(f); db.init(c)
+    assert c.execute("SELECT COUNT(*) FROM projects").fetchone()[0] == 0
+    c.close()
+    assert len(list(tmp_path.glob("studio-animasi-lama-*.db"))) == 1

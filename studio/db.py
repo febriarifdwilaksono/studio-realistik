@@ -204,9 +204,34 @@ def sekarang() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+_SUDAH_DICEK: set = set()
+
+
+def _sisihkan_db_lama(path) -> None:
+    """Database versi studio animasi (tabel episodes) tidak cocok: disimpan dengan nama lain, tidak dihapus."""
+    if path in _SUDAH_DICEK:
+        return
+    _SUDAH_DICEK.add(path)
+    if not path.exists():
+        return
+    c = sqlite3.connect(path, timeout=10)
+    try:
+        lama = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='episodes'").fetchone()
+    finally:
+        c.close()
+    if lama:
+        tujuan = path.with_name(f"{path.stem}-animasi-lama-{datetime.now():%Y%m%d%H%M%S}{path.suffix}")
+        path.rename(tujuan)
+        for ekor in ("-wal", "-shm"):
+            f = path.with_name(path.name + ekor)
+            if f.exists():
+                f.rename(tujuan.with_name(tujuan.name + ekor))
+
+
 def connect(path=None) -> sqlite3.Connection:
     path = path or config.DB_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
+    _sisihkan_db_lama(path)
     con = sqlite3.connect(path, timeout=10)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
