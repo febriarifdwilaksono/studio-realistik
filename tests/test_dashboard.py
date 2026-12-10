@@ -97,10 +97,15 @@ def test_akses_luar_butuh_pin():
 
 def test_mode_claude_p(client, monkeypatch, tmp_path):
     import stat
-    palsu = tmp_path / "claude"
-    palsu.write_text("#!/bin/sh\necho halo dari claude palsu: $2\n")
-    palsu.chmod(palsu.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    import sys
+    if sys.platform == "win32":
+        palsu = tmp_path / "claude.cmd"
+        palsu.write_text("@echo halo dari claude palsu: %2\r\n")
+    else:
+        palsu = tmp_path / "claude"
+        palsu.write_text("#!/bin/sh\necho halo dari claude palsu: $2\n")
+        palsu.chmod(palsu.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
     c = db.connect()
     db.set_setting(c, "mode_jalankan", "claude-p")
     r = client.post("/jalankan", data={"aksi": "lanjut", "episode_id": 1})
