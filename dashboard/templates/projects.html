@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Project</h1>
+<p class="mute">Satu project = satu kanal/niche dengan tokoh, suara, durasi, dan platform sendiri.</p>
+<div class="grid">
+{% for p in projects %}
+  <a class="kartu {{ 'sorot' if kesiapan[p.id] }}" href="/project/{{ p.id }}">
+    <h2>{{ p.nama }} {% if not p.aktif %}<span class="pill">arsip</span>{% endif %}</h2>
+    <p>{{ p.niche }}</p>
+    <small>Tokoh: {{ p.tokoh or '-' }} · Suara: {{ p.suara or '-' }}<br>
+      Durasi {{ (p.durasi_detik // 60) }}:{{ '%02d'|format(p.durasi_detik % 60) }} · {{ p.platform|js([])|join(', ') }} · {{ p.n_video }} video</small>
+    {% if kesiapan[p.id] %}<p class="warn">Belum siap produksi ({{ kesiapan[p.id]|length }} hal)</p>{% else %}<p class="ok">Siap produksi</p>{% endif %}
+  </a>
+{% endfor %}
+</div>
+<section class="kartu">
+  <h2>Project baru</h2>
+  <form method="post" action="/project" class="baris">
+    <input name="nama" placeholder="Nama project, mis. Bisnis Kecil" required>
+    <input name="niche" placeholder="Niche, mis. tips usaha rumahan" required>
+    <button class="btn utama">Buat</button>
+  </form>
+</section>
+{% endblock %}

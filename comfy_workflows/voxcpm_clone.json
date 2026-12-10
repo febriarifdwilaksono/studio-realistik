@@ -1,0 +1,7 @@
+{
+ "_info": "Kloning suara VoxCPM2 (node wildminder/ComfyUI-VoxCPM, Apache-2.0). Sampel + transkrip = mode paling mirip; transkrip kosong = mode referensi VoxCPM2.",
+ "1": {"class_type": "LoadAudio", "inputs": {"audio": "{{sampel}}"}},
+ "2": {"class_type": "VoxCPM_VoiceCloning", "inputs": {"prompt_text": "{{transkrip}}", "prompt_audio": ["1", 0], "reference_audio": ["1", 0], "trim_silence": true}},
+ "3": {"class_type": "VoxCPM_TTS", "inputs": {"model_name": "{{model}}", "lora_name": "None", "text": "{{teks}}", "voice_design": "", "cfg": "{{cfg}}", "steps": 10, "normalize_text": true, "seed": "{{seed}}", "force_offload": false, "device": "cuda", "dtype": "auto", "voice_config": ["2", 0]}},
+ "4": {"class_type": "SaveAudio", "inputs": {"audio": ["3", 0], "filename_prefix": "audio/{{awalan}}"}}
+}

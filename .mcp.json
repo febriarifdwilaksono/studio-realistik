@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "studio": {
+      "command": "uv",
+      "args": ["run", "--quiet", "python", "-m", "studio_mcp.server"],
+      "env": {}
+    }
+  }
+}

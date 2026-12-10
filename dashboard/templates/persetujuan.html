@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Persetujuan</h1>
+<section class="kartu sorot">
+  <h2>Menunggu keputusanmu</h2>
+  <ul class="daftar">
+  {% for g in gerbang %}
+    <li><span class="pill">{{ g.gate }}</span> {{ GERBANG[g.gate][0] }} · <b>{{ g.judul }}</b> <small>{{ g.created_at|waktu }}</small>
+      <a class="btn kecil" href="/persetujuan/{{ g.id }}">Lihat</a></li>
+  {% else %}<li class="mute">Tidak ada yang menunggu. 🎉</li>{% endfor %}
+  </ul>
+</section>
+<section class="kartu">
+  <h2>Riwayat</h2>
+  <div class="gulir"><table><thead><tr><th>Waktu</th><th>Video</th><th>Gerbang</th><th>Hasil</th><th>Catatan</th></tr></thead><tbody>
+  {% for g in riwayat %}<tr><td>{{ g.decided_at|waktu }}</td><td><a href="/video/{{ g.video_id }}">{{ g.judul }}</a></td><td>{{ g.gate }} {{ GERBANG[g.gate][0] }}</td><td class="status-{{ g.status }}">{{ g.status }}</td><td>{{ g.catatan or '' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Tokoh (orang asli)</h1>
+<section class="kartu sorot">
+  <p>Tokoh adalah orang sungguhan. Pakai hanya wajah orang yang sudah memberi izin (dirimu sendiri, atau orang yang setuju secara tertulis). Tanpa centang izin, agen tidak bisa membuat video.</p>
+  <p class="mute">Foto terbaik: wajah jelas menghadap kamera, setengah badan, cahaya rata, minimal 1024 px. Latar foto akan jadi latar video.</p>
+</section>
+<div class="grid">
+{% for t in tokoh %}
+<section class="kartu">
+  <form method="post" action="/tokoh" enctype="multipart/form-data">
+    <input type="hidden" name="id" value="{{ t.id }}">
+    {% if t.foto %}<img class="thumb besar" src="{{ t.foto|berkas }}" alt="foto {{ t.nama }}">{% else %}<div class="thumb besar kosong">Belum ada foto</div>{% endif %}
+    <label>Nama<input name="nama" value="{{ t.nama }}"></label>
+    <label>Foto wajah<input type="file" name="foto" accept="image/*"></label>
+    <label>Video asli (opsional)<input type="file" name="video_ref" accept="video/*"></label>
+    {% if t.video_ref %}<video class="video" controls preload="none" src="{{ t.video_ref|berkas }}"></video>{% endif %}
+    <label>Deskripsi untuk prompt (bahasa Inggris singkat)<textarea name="deskripsi" rows="2">{{ t.deskripsi or '' }}</textarea></label>
+    <label class="cek"><input type="checkbox" name="izin" {{ 'checked' if t.izin }}> Orang ini mengizinkan wajahnya dipakai untuk video AI</label>
+    <label>Catatan izin (siapa, kapan)<input name="catatan_izin" value="{{ t.catatan_izin or '' }}"></label>
+    <button class="btn utama">Simpan</button>
+  </form>
+</section>
+{% endfor %}
+<section class="kartu">
+  <h2>Tokoh baru</h2>
+  <form method="post" action="/tokoh" enctype="multipart/form-data">
+    <label>Nama<input name="nama" required></label>
+    <label>Foto wajah<input type="file" name="foto" accept="image/*"></label>
+    <label>Deskripsi<textarea name="deskripsi" rows="2"></textarea></label>
+    <label class="cek"><input type="checkbox" name="izin"> Orang ini mengizinkan wajahnya dipakai</label>
+    <button class="btn">Tambah</button>
+  </form>
+</section>
+</div>
+{% endblock %}

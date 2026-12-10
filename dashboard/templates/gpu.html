@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>GPU &amp; Biaya</h1>
+<section class="kpi">
+  <div class="kartu"><small>Status pod</small><b class="{{ 'ok' if pod.status == 'nyala' else 'mute' }}">{{ pod.status|capitalize }}</b><small>{% if pod.status == 'nyala' %}idle {{ pod.idle }} mnt · mati sendiri setelah {{ pod.auto_stop }} mnt{% endif %}</small></div>
+  <div class="kartu"><small>GPU default</small><b>{{ pod.gpu }}</b><small>${{ pod.harga }}/jam (dari Pengaturan)</small></div>
+  <div class="kartu"><small>Hari ini</small><b>${{ '%.2f'|format(biaya.hari) }}</b><small>batas ${{ '%.2f'|format(biaya.batas_hari) }}</small></div>
+  <div class="kartu"><small>Bulan ini</small><b>${{ '%.2f'|format(biaya.bulan) }}</b><small>batas ${{ '%.2f'|format(biaya.batas_bulan) }}</small></div>
+</section>
+{% if status.pod_id %}<section class="kartu"><p>Pod: <code>{{ status.pod_id }}</code>{% if status.runpod_status %} · RunPod: {{ status.runpod_status }}{% endif %}{% if status.runpod_error %} · <span class="bad">{{ status.runpod_error }}</span>{% endif %}</p>
+  {% if status.comfy_url %}<p>ComfyUI: <a href="{{ status.comfy_url }}" target="_blank" rel="noopener">{{ status.comfy_url }}</a><br><small class="warn">Alamat ini publik tanpa login. Jangan dibagikan; matikan pod kalau tidak dipakai.</small></p>{% endif %}</section>{% endif %}
+<section class="kartu" id="kendali-pod">
+  {% if pod.status == 'nyala' %}
+    <button class="btn bahaya" hx-post="/gpu/matikan" hx-target="#kendali-pod">⏻ Matikan pod</button>
+  {% else %}
+    <form hx-post="/gpu/nyalakan" hx-target="#kendali-pod">
+      <label class="cek"><input type="checkbox" name="konfirmasi" value="ya"> Aku paham pod mulai menagih ${{ pod.harga }}/jam sampai dimatikan.</label>
+      <div class="baris"><button class="btn utama">⏻ Nyalakan pod sekarang</button>
+      <button class="btn" hx-post="/gpu/izinkan" hx-target="#kendali-pod" hx-include="closest form">Izinkan agen menyalakan (30 mnt)</button></div>
+    </form>
+  {% endif %}
+  {% if mock %}<p class="mute">Mode mock: tombol ini tidak menyewa GPU sungguhan. Matikan mode mock di Pengaturan setelah API key diisi.</p>
+  {% else %}<p class="warn">Mode asli: menyalakan pod memakai saldo RunPod.</p>{% endif %}
+  <p class="mute">Auto-stop dua lapis: penjaga di dalam pod (mati sendiri walau PC mati) + penjaga dashboard. Sesi juga dihentikan setelah batas jam atau batas biaya.</p>
+</section>
+<section class="kartu"><h2>Riwayat sesi</h2>
+  <div class="gulir"><table><thead><tr><th>Mulai</th><th>Selesai</th><th>GPU</th><th>Harga/jam</th><th>Biaya</th><th>Catatan</th></tr></thead><tbody>
+  {% for s in sesi %}<tr><td>{{ s.mulai|waktu }}</td><td>{{ s.selesai|waktu }}</td><td>{{ s.gpu }}</td><td>${{ s.harga_per_jam }}</td><td>${{ '%.2f'|format(s.biaya) }}</td><td>{{ s.catatan or '' }}</td></tr>{% else %}<tr><td colspan="6" class="mute">Belum ada sesi.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<p><a href="/pengaturan">Atur auto-stop &amp; batas biaya →</a></p>
+{% endblock %}

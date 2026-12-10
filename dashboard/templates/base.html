@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block judul %}Studio Video Realistik{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">🎙️ Studio Video Realistik</a>
+  {% if mock %}<span class="pill warn" title="Semua integrasi palsu, tanpa biaya">MOCK</span>{% endif %}
+</header>
+<nav class="nav">
+  {% set jalur = request.url.path %}
+  <a href="/" class="{{ 'on' if jalur == '/' }}">Beranda</a>
+  <a href="/project" class="{{ 'on' if jalur.startswith('/project') or jalur.startswith('/video') }}">Project &amp; Video</a>
+  <a href="/persetujuan" class="{{ 'on' if jalur.startswith('/persetujuan') }}">Persetujuan{% if menunggu_n %} <b class="badge">{{ menunggu_n }}</b>{% endif %}</a>
+  <a href="/tokoh" class="{{ 'on' if jalur.startswith('/tokoh') }}">Tokoh</a>
+  <a href="/suara" class="{{ 'on' if jalur.startswith('/suara') }}">Suara</a>
+  <a href="/cacat" class="{{ 'on' if jalur.startswith('/cacat') }}">Log Cacat</a>
+  <a href="/gpu" class="{{ 'on' if jalur.startswith('/gpu') }}">GPU &amp; Biaya</a>
+  <a href="/agen" class="{{ 'on' if jalur.startswith('/agen') }}">Agen</a>
+  <a href="/pengaturan" class="{{ 'on' if jalur.startswith('/pengaturan') }}">Pengaturan</a>
+  <a href="/panduan" class="{{ 'on' if jalur.startswith('/panduan') }}">Panduan</a>
+</nav>
+<main>
+{% block isi %}{% endblock %}
+</main>
+</body>
+</html>

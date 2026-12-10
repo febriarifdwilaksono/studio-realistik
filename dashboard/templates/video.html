@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block isi %}
+<p><a href="/project/{{ v.project_id }}">← {{ v.project }}</a></p>
+<h1>{{ v.judul }}</h1>
+<p><span class="pill status-{{ v.status }}">{{ v.status }}</span> Fase {{ v.fase }} · {{ NAMA_FASE[v.fase] }} · target {{ v.durasi_detik }} dtk</p>
+
+<section class="aksi-besar">
+  <form hx-post="/jalankan" hx-target="#hasil-perintah" class="baris">
+    <input type="hidden" name="video_id" value="{{ v.id }}">
+    <button class="btn utama" name="aksi" value="lanjut">▶ Lanjutkan</button>
+    <button class="btn" name="aksi" value="qc">QC ulang</button>
+  </form>
+  <div id="hasil-perintah"></div>
+</section>
+
+<ol class="timeline">
+{% for n, nama in FASE %}<li class="{{ 'done' if n < v.fase else ('now' if n == v.fase else '') }}">{{ nama }}</li>{% endfor %}
+</ol>
+
+<div class="dua">
+<section class="kartu">
+  <h2>Naskah</h2>
+  {% if v.topik %}<p><b>Topik:</b> {{ v.topik }}</p>{% endif %}
+  {% if v.hook %}<p><b>Hook:</b> {{ v.hook }}</p>{% endif %}
+  <p class="mute">{{ kata }} kata dari target {{ target_kata }} (≈ {{ (kata / 2.3)|round|int }} dtk)</p>
+  {% for s in segmen %}
+  <div class="segmen">
+    <small><span class="pill">{{ s.urutan }}</span> {{ s.bingkai }} · {{ s.ekspresi or '-' }}{% if s.detik %} · {{ s.detik }} dtk{% endif %}{% if s.seed %} · seed {{ s.seed }}{% endif %}</small>
+    <p>{{ s.teks }}</p>
+    {% if s.audio %}<audio controls preload="none" src="{{ s.audio|berkas }}"></audio>{% endif %}
+  </div>
+  {% else %}<p class="mute">Belum ada naskah.</p>{% endfor %}
+</section>
+
+<section class="kartu">
+  <h2>Hasil</h2>
+  {% if v.audio_path %}<p><b>Narasi utuh</b><br><audio controls preload="none" src="{{ v.audio_path|berkas }}"></audio></p>{% endif %}
+  {% for o, f in master.items() %}<p><b>Master {{ o }}</b></p><video class="video" controls preload="none" src="{{ f|berkas }}"></video>{% endfor %}
+  {% if ekspor %}
+  <h3>Siap unggah</h3>
+  <ul class="daftar">{% for pl, f in ekspor.items() %}<li>{{ PLATFORM[pl].nama if pl in PLATFORM else pl }} · <a href="{{ f|berkas }}" download>unduh</a></li>{% endfor %}
+  {% if v.caption_path %}<li>Subtitle SRT · <a href="{{ v.caption_path|berkas }}" download>unduh</a></li>{% endif %}</ul>
+  {% endif %}
+  {% if publikasi %}
+  <h3>Teks unggahan</h3>
+  {% for pl, t in publikasi.items() %}
+  <details><summary>{{ PLATFORM[pl].nama if pl in PLATFORM else pl }}</summary>
+    <p><b>{{ t.judul }}</b></p><p style="white-space:pre-wrap">{{ t.deskripsi }}</p><p>{{ t.tagar }}</p>
+    {% if t.label_ai %}<p class="warn">{{ t.label_ai }}</p>{% endif %}
+  </details>
+  {% endfor %}
+  {% endif %}
+  {% if not master and not ekspor %}<p class="mute">Belum ada video.</p>{% endif %}
+</section>
+</div>
+
+<div class="dua">
+<section class="kartu">
+  <h2>Gerbang</h2>
+  <ul class="daftar">{% for g in gates %}<li><span class="pill">{{ g.gate }}</span> <span class="status-{{ g.status }}">{{ g.status }}</span> {{ g.ringkasan or '' }} {% if g.catatan %}<small>· catatan: {{ g.catatan }}</small>{% endif %}
+    {% if g.status == 'menunggu' %}<a class="btn kecil" href="/persetujuan/{{ g.id }}">Putuskan</a>{% endif %}</li>
+  {% else %}<li class="mute">Belum ada.</li>{% endfor %}</ul>
+  <h3>QC</h3>
+  <ul class="log">{% for q in qc %}<li>{{ q.jenis }} · skor {{ q.skor }} · {{ 'lulus' if q.lulus else 'gagal' }} {{ q.catatan or '' }}</li>{% else %}<li class="mute">Belum ada.</li>{% endfor %}</ul>
+</section>
+<section class="kartu">
+  <h2>Aktivitas</h2>
+  <ul class="log">{% for a in aktivitas %}<li><time>{{ a.created_at|waktu }}</time> <span class="pill">{{ a.agen }}</span> {{ a.pesan }}</li>{% endfor %}</ul>
+</section>
+</div>
+{% endblock %}

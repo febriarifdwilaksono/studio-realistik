@@ -1,0 +1,8 @@
+{
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": ["studio"],
+  "permissions": {
+    "allow": ["mcp__studio__*", "WebSearch", "WebFetch"],
+    "deny": ["Read(./.env)", "Read(./.env.*)"]
+  }
+}

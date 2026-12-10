@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Log Cacat</h1>
+<div class="dua">
+<section class="kartu"><h2>Per jenis</h2>
+  {% set maks = (per_jenis|map(attribute='n')|max) if per_jenis else 1 %}
+  <ul class="bar">{% for r in per_jenis %}<li><span>{{ r.jenis }}</span><i style="width:{{ r.n / maks * 100 }}%"></i><b>{{ r.n }}</b></li>{% endfor %}</ul>
+</section>
+<section class="kartu"><h2>Tren harian</h2>
+  <ul class="bar">{% for r in tren %}<li><span>{{ r.hari }}</span><i style="width:{{ r.n * 25 }}%"></i><b>{{ r.n }}</b></li>{% else %}<li class="mute">Belum ada.</li>{% endfor %}</ul>
+</section>
+</div>
+<section class="kartu"><h2>Usulan perubahan SOP</h2>
+  <ul class="daftar">{% for d in semua if d.usulan_sop %}<li><span class="pill">{{ d.jenis }}</span> {{ d.usulan_sop }}</li>{% else %}<li class="mute">Belum ada usulan.</li>{% endfor %}</ul>
+</section>
+<section class="kartu"><h2>Semua cacat</h2>
+  <div class="gulir"><table><thead><tr><th>Waktu</th><th>Video</th><th>Jenis</th><th>Deskripsi</th><th>Perbaikan</th></tr></thead><tbody>
+  {% for d in semua %}<tr><td>{{ d.created_at|waktu }}</td><td>{% if d.video_id %}<a href="/video/{{ d.video_id }}">{{ d.judul }}</a>{% endif %}</td><td><span class="pill bad">{{ d.jenis }}</span></td><td>{{ d.deskripsi }}</td><td>{{ d.perbaikan or '' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

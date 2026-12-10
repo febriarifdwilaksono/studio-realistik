@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block isi %}
+<section class="aksi-besar">
+  <form hx-post="/video/baru" hx-target="#hasil-perintah" class="baris">
+    <select name="project_id">{% for p in projects %}<option value="{{ p.id }}">{{ p.nama }} ({{ p.durasi_detik }} dtk)</option>{% endfor %}</select>
+    <input name="topik" placeholder="Topik (opsional), mis. bangkit setelah di-PHK">
+    <button class="btn utama besar">＋ Buat Video Baru</button>
+  </form>
+  {% if videos|selectattr('status', 'ne', 'selesai')|list %}
+  <form hx-post="/jalankan" hx-target="#hasil-perintah" class="baris">
+    <input type="hidden" name="aksi" value="lanjut">
+    <select name="video_id">
+      {% for v in videos if v.status != 'selesai' %}<option value="{{ v.id }}">#{{ v.id }} {{ v.judul }} ({{ v.project }})</option>{% endfor %}
+    </select>
+    <button class="btn besar">▶ Lanjutkan Video</button>
+  </form>
+  {% endif %}
+  <div id="hasil-perintah"></div>
+</section>
+
+{% for p in projects if kesiapan[p.id] %}
+<section class="kartu sorot">
+  <h2>Project "{{ p.nama }}" belum siap produksi</h2>
+  <ul class="daftar">{% for m in kesiapan[p.id] %}<li>{{ m }}</li>{% endfor %}</ul>
+  <a class="btn kecil" href="/tokoh">Lengkapi tokoh</a> <a class="btn kecil" href="/suara">Lengkapi suara</a>
+  <small class="mute">Naskah tetap bisa dibuat; suara dan video menunggu ini lengkap.</small>
+</section>
+{% endfor %}
+
+<section class="kpi">
+  <div class="kartu"><small>Video berjalan</small><b>{{ kpi.berjalan }}</b></div>
+  <div class="kartu {{ 'sorot' if kpi.menunggu }}"><small>Menunggu persetujuanmu</small><b>{{ kpi.menunggu }}</b></div>
+  <div class="kartu"><small>Selesai bulan ini</small><b>{{ kpi.selesai_bulan }}</b></div>
+  <div class="kartu"><small>Biaya GPU hari ini</small><b>${{ '%.2f'|format(biaya.hari) }}</b><small>batas ${{ '%.2f'|format(biaya.batas_hari) }}</small>
+    <div class="meter"><i style="width:{{ [100, (biaya.hari / biaya.batas_hari * 100) if biaya.batas_hari else 0]|min }}%"></i></div></div>
+  <div class="kartu"><small>Biaya GPU bulan ini</small><b>${{ '%.2f'|format(biaya.bulan) }}</b><small>batas ${{ '%.2f'|format(biaya.batas_bulan) }}</small>
+    <div class="meter"><i style="width:{{ [100, (biaya.bulan / biaya.batas_bulan * 100) if biaya.batas_bulan else 0]|min }}%"></i></div></div>
+  <div class="kartu"><small>Pod GPU</small><b class="{{ 'ok' if pod.status == 'nyala' else 'mute' }}">{{ pod.status|capitalize }}</b>
+    <small>{% if pod.status == 'nyala' %}idle {{ pod.idle }} mnt{% else %}{{ pod.gpu }}{% endif %}</small></div>
+</section>
+
+{% if gerbang %}
+<section class="kartu sorot">
+  <h2>Butuh keputusanmu</h2>
+  <ul class="daftar">
+  {% for g in gerbang %}
+    <li><span class="pill">{{ g.gate }}</span> {{ GERBANG[g.gate][0] }} · <b>{{ g.judul }}</b> <small>{{ g.project }}</small>
+      <a class="btn kecil" href="/persetujuan/{{ g.id }}">Lihat</a></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<h2>Papan produksi</h2>
+<section class="papan">
+  {% for n, nama in FASE %}
+  <div class="kolom">
+    <h3>{{ n }} {{ nama }}</h3>
+    {% for v in videos if v.fase == n %}
+    <a class="tiket status-{{ v.status }}" href="/video/{{ v.id }}">
+      <b>{{ v.judul }}</b><small>{{ v.project }} · {{ v.durasi_detik }} dtk · {{ v.status }}</small>
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+
+<section class="kartu">
+  <h2>Aktivitas terbaru</h2>
+  <ul class="log">
+  {% for a in aktivitas %}<li><time>{{ a.created_at|waktu }}</time> <span class="pill">{{ a.agen }}</span> {{ a.pesan }}</li>{% else %}<li class="mute">Belum ada aktivitas.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

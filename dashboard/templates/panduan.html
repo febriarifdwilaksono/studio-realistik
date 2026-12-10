@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Panduan harian</h1>
+<section class="kartu prosa">
+<h2>1. Nyalakan</h2>
+<p>Klik dua kali <code>start.bat</code> di folder project. Dashboard terbuka di <code>http://localhost:8800</code>. Dari HP (Wi-Fi yang sama) buka <code>http://&lt;IP-PC&gt;:8800</code> dan masukkan PIN.</p>
+<h2>2. Sekali di awal: tokoh, suara, project</h2>
+<ul>
+<li><b>Tokoh</b>: unggah foto wajah orang aslinya, isi deskripsi singkat, centang izin.</li>
+<li><b>Suara</b>: unggah rekaman suara asli 10-30 detik + transkripnya, centang izin.</li>
+<li><b>Project &amp; Video</b>: atur niche, pilar, gaya bicara, durasi (menit/detik), platform, caption, lalu pilih tokoh dan suara.</li>
+</ul>
+<h2>3. Buat video</h2>
+<p>Di Beranda atau halaman project, isi topik (boleh kosong) lalu klik <b>Buat Video Baru</b>. Salin perintah yang muncul ke Claude Code di folder project (atau pakai mode <i>claude -p</i> di Pengaturan supaya jalan sendiri).</p>
+<h2>4. Dua titik keputusanmu</h2>
+<ul>
+<li><b>G1 Setujui naskah</b>: baca hook dan naskah per segmen. Pastikan itu kalimat yang memang akan kamu ucapkan.</li>
+<li><b>G4 Setujui video akhir</b>: tonton hasil ekspor, centang checklist, approve.</li>
+</ul>
+<p>G2 (suara mirip) dan G3 (wajah &amp; bibir) diperiksa agen sendiri. Gagal 3 kali, video ditandai untukmu.</p>
+<h2>5. Unggah</h2>
+<p>File siap unggah dan teks judul/deskripsi/tagar per platform ada di halaman video. Saat unggah, <b>nyalakan label konten AI</b> di YouTube, TikTok, dan Instagram.</p>
+<h2>6. Uang GPU</h2>
+<p>Pod tidak pernah menyala tanpa izinmu, mati sendiri saat idle, dan ditolak kalau batas biaya terlewati. Render vertikal + horizontal = dua kali biaya; matikan platform yang tidak dipakai di pengaturan project.</p>
+<h2>7. Kalau ada yang aneh</h2>
+<p>Lihat Log Cacat dan Aktivitas di Beranda. Mode mock (Pengaturan) membuat semuanya bisa dicoba tanpa biaya.</p>
+</section>
+{% endblock %}
