@@ -100,7 +100,7 @@ def test_mode_claude_p(client, monkeypatch, tmp_path):
     import sys
     if sys.platform == "win32":
         palsu = tmp_path / "claude.cmd"
-        palsu.write_text("@echo halo dari claude palsu: %2\r\n")
+        palsu.write_text("@echo halo dari claude palsu: %~2\r\n")
     else:
         palsu = tmp_path / "claude"
         palsu.write_text("#!/bin/sh\necho halo dari claude palsu: $2\n")
