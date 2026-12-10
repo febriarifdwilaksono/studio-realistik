@@ -3,6 +3,8 @@ import asyncio
 import hmac
 import os
 import re
+import shutil
+import subprocess
 from contextlib import asynccontextmanager
 import json
 from datetime import datetime, timezone
@@ -199,7 +201,7 @@ def episode_baru(request: Request, tema: str = Form("")):
     mode = db.setting(c, "mode_jalankan")
     db.aktivitas(c, f"Minta episode baru (tema: {tema or 'bebas'})")
     c.close()
-    return tpl.TemplateResponse(request, "_perintah.html", {"cmd": perintah("baru", tema=tema), "mode": mode})
+    return _beri_perintah(request, perintah("baru", tema=tema), mode)
 
 
 @app.post("/jalankan", response_class=HTMLResponse)
@@ -207,7 +209,50 @@ def jalankan(request: Request, aksi: str = Form(...), episode_id: int = Form(Non
     c = con()
     mode = db.setting(c, "mode_jalankan")
     c.close()
-    return tpl.TemplateResponse(request, "_perintah.html", {"cmd": perintah(aksi, episode_id), "mode": mode})
+    return _beri_perintah(request, perintah(aksi, episode_id), mode)
+
+
+# ---------- Mode B: claude -p di latar (memakai kuota langganan) ----------
+LOG_DIR = config.DATA_DIR / "claude_log"
+_proses: dict = {}
+
+
+def _beri_perintah(request, cmd: str, mode: str):
+    if mode != "claude-p":
+        return tpl.TemplateResponse(request, "_perintah.html", {"cmd": cmd, "mode": mode})
+    exe = shutil.which("claude")
+    if not exe:
+        return HTMLResponse('<div class="flash bad">Perintah <code>claude</code> tidak ditemukan. Pasang Claude Code atau pakai mode salin.</div>')
+    if any(p.poll() is None for p in _proses.values()):
+        return HTMLResponse('<div class="flash warn">Masih ada perintah yang berjalan. Tunggu selesai dulu.</div>')
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    nama = datetime.now().strftime("%Y%m%d-%H%M%S")
+    log = (LOG_DIR / f"{nama}.log").open("w", encoding="utf-8")
+    log.write(f"$ claude -p \"{cmd}\"\n\n")
+    log.flush()
+    _proses[nama] = subprocess.Popen([exe, "-p", cmd], cwd=config.ROOT, stdout=log, stderr=subprocess.STDOUT,
+                                     stdin=subprocess.DEVNULL, text=True)
+    c = con()
+    db.aktivitas(c, f"claude -p dijalankan: {cmd}", "Bi")
+    c.close()
+    return HTMLResponse(f'''<div class="flash ok">Berjalan di latar (memakai kuota langganan Claude).
+      <pre class="log-claude" hx-get="/claude-log/{nama}" hx-trigger="every 3s" hx-swap="innerHTML">mulai...</pre></div>''')
+
+
+@app.get("/claude-log/{nama}", response_class=HTMLResponse)
+def claude_log(nama: str):
+    if not re.fullmatch(r"\d{8}-\d{6}", nama):
+        return HTMLResponse("", status_code=404)
+    f = LOG_DIR / f"{nama}.log"
+    teks = f.read_text(encoding="utf-8", errors="replace")[-6000:] if f.exists() else ""
+    p = _proses.get(nama)
+    selesai = p is not None and p.poll() is not None
+    from html import escape
+    isi = escape(teks) + (f"\n\n[selesai, kode {p.returncode}]" if selesai else "")
+    r = HTMLResponse(isi)
+    if selesai:
+        r.status_code = 286  # htmx: hentikan polling
+    return r
 
 
 @app.get("/episode/{eid}", response_class=HTMLResponse)

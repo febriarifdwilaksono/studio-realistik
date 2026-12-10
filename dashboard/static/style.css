@@ -61,3 +61,4 @@ video,.video{width:100%;max-width:340px;aspect-ratio:9/16;background:#000;border
 p.besar{font-size:1.1rem}
 .prosa li{margin:.3rem 0}
 @media (max-width:760px){.dua{grid-template-columns:1fr}main{padding:.7rem}.kpi b{font-size:1.3rem}.bar li{grid-template-columns:110px 1fr 24px}}
+.log-claude{max-height:320px;overflow:auto;background:#0a0c10;padding:.6rem;border-radius:8px;font-size:.8rem;white-space:pre-wrap}

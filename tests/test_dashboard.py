@@ -93,3 +93,25 @@ def test_akses_luar_butuh_pin():
             assert c.get("/").status_code == 200
         finally:
             os.environ.pop("DASHBOARD_PIN")
+
+
+def test_mode_claude_p(client, monkeypatch, tmp_path):
+    import stat
+    palsu = tmp_path / "claude"
+    palsu.write_text("#!/bin/sh\necho halo dari claude palsu: $2\n")
+    palsu.chmod(palsu.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    c = db.connect()
+    db.set_setting(c, "mode_jalankan", "claude-p")
+    r = client.post("/jalankan", data={"aksi": "lanjut", "episode_id": 1})
+    assert "claude-log/" in r.text
+    import re, time
+    nama = re.search(r"claude-log/([\d-]+)", r.text).group(1)
+    for _ in range(50):
+        r = client.get(f"/claude-log/{nama}")
+        if r.status_code == 286:
+            break
+        time.sleep(0.1)
+    assert "halo dari claude palsu: /lanjutkan 1" in r.text
+    db.set_setting(c, "mode_jalankan", "salin")
+    c.close()

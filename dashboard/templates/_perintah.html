@@ -1,8 +1,4 @@
 <div class="flash ok perintah">
-  {% if mode == 'claude-p' %}
-  <p>Mode <code>claude -p</code> baru aktif di M3. Sementara ini, salin perintah ini ke Claude Code:</p>
-  {% else %}
   <p>Tempel perintah ini di Claude Code (folder project):</p>
-  {% endif %}
   <div class="cmd"><code>{{ cmd }}</code> <button type="button" class="btn kecil" data-salin="{{ cmd }}">Salin</button></div>
 </div>
